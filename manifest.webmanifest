@@ -1,0 +1,16 @@
+{
+  "name": "Meja Trading BEI",
+  "short_name": "Meja Trading",
+  "description": "Meja kerja riset saham BEI: scanner, berita, entry/exit, risiko, alert — jam WIB real-time, harga & berita otomatis.",
+  "lang": "id",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F1F3F8",
+  "theme_color": "#5546D8",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
