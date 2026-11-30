@@ -337,6 +337,27 @@ ul.pl li.up{color:var(--up)}ul.pl li.down{color:var(--down)}ul.pl li.warn{color:
 .srow .ib{grid-row:1;grid-column:2}
 .news .nd{margin:2px 0 0;line-height:1.4}
 
+/* ---------- PASAR ---------- */
+.ph{margin:14px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pcard{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"l v" "s c";gap:2px 8px;align-items:center;text-align:left;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);cursor:pointer;min-width:0;font:inherit}
+.pcard:hover{background:var(--surface2)}
+.pcard .pl{grid-area:l;display:flex;flex-direction:column;min-width:0}.pcard .pl b{font-size:13px}.pcard .pl small{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .pv{grid-area:v;font:600 13px var(--f-mono);font-variant-numeric:tabular-nums;text-align:right}
+.pcard .ps{grid-area:s;min-width:0;overflow:hidden;line-height:0}
+.pcard .pc{grid-area:c;font:700 11.5px var(--f-mono);text-align:right;white-space:nowrap}
+.pc.up{color:var(--up)}.pc.down{color:var(--down)}.pc.flat{color:var(--muted)}
+.pbig{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;font-size:26px}.pbig b{font-family:var(--f-mono);font-variant-numeric:tabular-nums}.pbig .pc{font-size:15px}
+.pschart{min-height:120px;margin:6px 0 10px;min-width:0}
+.heat{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin:8px 0}
+.hm{display:flex;flex-direction:column;gap:1px;padding:8px 9px;border-radius:10px;background:var(--surface2);min-width:0}
+.hm b{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hm .num{font:700 14px var(--f-mono)}.hm small{font-size:10px;color:var(--muted)}
+.hm.up{background:color-mix(in srgb,var(--up) calc(var(--a) * 55%),var(--surface2))}.hm.down{background:color-mix(in srgb,var(--down) calc(var(--a) * 55%),var(--surface2))}
+.mv h4{margin:6px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.mvr{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--line);font-size:13px}
+.mvr .num{font-family:var(--f-mono)}
+.tb.pf th,.tb.pf td{padding:7px 3px;text-align:center;font-size:12px}
+
 </style>
 </head><body>
 <header class="hdr"><div class="hdr-in">
@@ -3340,6 +3361,170 @@ const MT = (function () {
   };
 })();
 
+/* ===== engine5.js ===== */
+/* MEJA TRADING — mesin bagian 5: INSTRUMEN NON-SAHAM untuk menu PASAR.
+ * Katalog (indeks RI & dunia, kurs, komoditas, kripto, yield AS), format angka per instrumen, statistik (kinerja, volatilitas,
+ * drawdown, korelasi), analisis teknikal tanpa pembulatan tick saham & tanpa skor volume, peta sektor BEI, dan prompt untuk Claude.
+ * Murni (tanpa DOM/jaringan) agar bisa diuji di Node. Data harga: Yahoo Finance (tidak resmi, tertunda) — tidak ada jaminan.
+ * Alias instrumen TIDAK pernah 4 huruf (kode saham BEI 4 huruf) — satu-satunya pengecualian: IHSG, yang memang sudah ada di mesin saham. */
+(function () {
+  const E = MT, DAY = 86400000, isNum = (x) => typeof x === 'number' && isFinite(x);
+
+  /* ---------- katalog ---------- */
+  E.INSTR_GROUPS = [
+    { id: 'idn', name: 'Indeks RI' }, { id: 'wld', name: 'Indeks dunia' }, { id: 'fx', name: 'Kurs' },
+    { id: 'com', name: 'Komoditas' }, { id: 'cry', name: 'Kripto' }, { id: 'yld', name: 'Yield AS' }
+  ];
+  const K = (id, y, label, name, grp, dec, o) => Object.assign({ id, y, label, name, grp, dec, ppy: 252, kw: '', ccy: '', unv: false }, o || {});
+  E.INSTR = [
+    K('IHSG', '^JKSE', 'IHSG', 'Indeks Harga Saham Gabungan', 'idn', 2, { kw: 'IHSG', ccy: 'poin' }),
+    K('IDXLQ', '^JKLQ45', 'LQ45', 'Indeks LQ45 (45 saham paling likuid)', 'idn', 2, { kw: 'indeks LQ45', ccy: 'poin', unv: true }),
+    K('JII', '^JKII', 'JII', 'Jakarta Islamic Index', 'idn', 2, { kw: 'Jakarta Islamic Index', ccy: 'poin', unv: true }),
+    K('SPX', '^GSPC', 'S&P 500', 'S&P 500 (AS)', 'wld', 2, { kw: 'S&P 500 Wall Street', ccy: 'poin' }),
+    K('NASDQ', '^IXIC', 'Nasdaq', 'Nasdaq Composite (AS)', 'wld', 2, { kw: 'Nasdaq Wall Street', ccy: 'poin' }),
+    K('DOW30', '^DJI', 'Dow Jones', 'Dow Jones Industrial (AS)', 'wld', 2, { kw: 'Dow Jones Wall Street', ccy: 'poin' }),
+    K('VIX', '^VIX', 'VIX', 'Indeks volatilitas CBOE ("indeks ketakutan")', 'wld', 2, { kw: 'VIX volatilitas', ccy: 'poin' }),
+    K('NKY', '^N225', 'Nikkei 225', 'Nikkei 225 (Jepang)', 'wld', 2, { kw: 'Nikkei 225', ccy: 'poin' }),
+    K('HSI', '^HSI', 'Hang Seng', 'Hang Seng (Hong Kong)', 'wld', 2, { kw: 'Hang Seng', ccy: 'poin' }),
+    K('SHCOM', '000001.SS', 'Shanghai', 'Shanghai Composite (Tiongkok)', 'wld', 2, { kw: 'bursa Shanghai', ccy: 'poin' }),
+    K('STI', '^STI', 'STI', 'Straits Times (Singapura)', 'wld', 2, { kw: 'Straits Times Singapura', ccy: 'poin' }),
+    K('KOSPI', '^KS11', 'KOSPI', 'KOSPI (Korea Selatan)', 'wld', 2, { kw: 'KOSPI Korea', ccy: 'poin' }),
+    K('UKX', '^FTSE', 'FTSE 100', 'FTSE 100 (Inggris)', 'wld', 2, { kw: 'FTSE 100', ccy: 'poin' }),
+    K('DAX', '^GDAXI', 'DAX', 'DAX (Jerman)', 'wld', 2, { kw: 'DAX Jerman', ccy: 'poin' }),
+    K('ASX200', '^AXJO', 'ASX 200', 'S&P/ASX 200 (Australia)', 'wld', 2, { kw: 'ASX 200 Australia', ccy: 'poin' }),
+    K('USDIDR', 'IDR=X', 'USD/IDR', 'Dolar AS terhadap rupiah', 'fx', 0, { kw: 'rupiah dolar AS kurs', ccy: 'Rp' }),
+    K('EURUSD', 'EURUSD=X', 'EUR/USD', 'Euro terhadap dolar AS', 'fx', 4, { kw: 'euro dolar EUR/USD', ccy: 'USD' }),
+    K('USDJPY', 'JPY=X', 'USD/JPY', 'Dolar AS terhadap yen', 'fx', 2, { kw: 'yen dolar USD/JPY', ccy: 'JPY' }),
+    K('USDSGD', 'SGD=X', 'USD/SGD', 'Dolar AS terhadap dolar Singapura', 'fx', 4, { kw: 'dolar Singapura', ccy: 'SGD' }),
+    K('AUDUSD', 'AUDUSD=X', 'AUD/USD', 'Dolar Australia terhadap dolar AS', 'fx', 4, { kw: 'dolar Australia', ccy: 'USD' }),
+    K('USDCNY', 'CNY=X', 'USD/CNY', 'Dolar AS terhadap yuan', 'fx', 4, { kw: 'yuan renminbi dolar', ccy: 'CNY' }),
+    K('DXY', 'DX-Y.NYB', 'Indeks USD', 'US Dollar Index (DXY)', 'fx', 2, { kw: 'indeks dolar DXY', ccy: 'poin' }),
+    K('GOLDF', 'GC=F', 'Emas', 'Emas (futures COMEX, USD/oz)', 'com', 1, { kw: 'harga emas dunia', ccy: 'USD' }),
+    K('SILVR', 'SI=F', 'Perak', 'Perak (futures, USD/oz)', 'com', 2, { kw: 'harga perak', ccy: 'USD' }),
+    K('WTI', 'CL=F', 'Minyak WTI', 'Minyak mentah WTI (futures, USD/barel)', 'com', 2, { kw: 'harga minyak WTI', ccy: 'USD' }),
+    K('BRENT', 'BZ=F', 'Minyak Brent', 'Minyak mentah Brent (futures, USD/barel)', 'com', 2, { kw: 'harga minyak Brent', ccy: 'USD' }),
+    K('NATGAS', 'NG=F', 'Gas alam', 'Gas alam (futures, USD/MMBtu)', 'com', 3, { kw: 'harga gas alam', ccy: 'USD' }),
+    K('COPPER', 'HG=F', 'Tembaga', 'Tembaga (futures, USD/lb)', 'com', 3, { kw: 'harga tembaga', ccy: 'USD' }),
+    K('NCOAL', 'MTF=F', 'Batu bara', 'Batu bara Newcastle (futures, USD/ton)', 'com', 2, { kw: 'harga batu bara Newcastle', ccy: 'USD', unv: true }),
+    K('BTC', 'BTC-USD', 'Bitcoin', 'Bitcoin (USD)', 'cry', 0, { kw: 'bitcoin', ccy: 'USD', ppy: 365 }),
+    K('ETH', 'ETH-USD', 'Ethereum', 'Ethereum (USD)', 'cry', 0, { kw: 'ethereum', ccy: 'USD', ppy: 365 }),
+    K('SOL', 'SOL-USD', 'Solana', 'Solana (USD)', 'cry', 2, { kw: 'solana kripto', ccy: 'USD', ppy: 365 }),
+    K('BNB', 'BNB-USD', 'BNB', 'BNB (USD)', 'cry', 1, { kw: 'BNB binance', ccy: 'USD', ppy: 365 }),
+    K('UST3M', '^IRX', 'T-Bill 3B', 'Yield surat utang AS tenor 13 minggu', 'yld', 3, { kw: 'yield Treasury The Fed suku bunga', ccy: '%', yld: true }),
+    K('UST05', '^FVX', 'UST 5T', 'Yield obligasi AS tenor 5 tahun', 'yld', 3, { kw: 'yield obligasi AS Treasury', ccy: '%', yld: true }),
+    K('UST10', '^TNX', 'UST 10T', 'Yield obligasi AS tenor 10 tahun', 'yld', 3, { kw: 'yield Treasury 10 tahun', ccy: '%', yld: true }),
+    K('UST30', '^TYX', 'UST 30T', 'Yield obligasi AS tenor 30 tahun', 'yld', 3, { kw: 'yield obligasi AS 30 tahun', ccy: '%', yld: true })
+  ];
+  const byId = new Map(E.INSTR.map((x) => [x.id, x])), byY = new Map(E.INSTR.map((x) => [x.y, x]));
+  E.instr = (id) => byId.get(String(id || '').toUpperCase()) || null;
+  E.instrByY = (y) => byY.get(String(y || '').toUpperCase()) || null;
+  E.isInstr = (id) => byId.has(String(id || '').toUpperCase());
+  E.YSYM_RX = /^[A-Z0-9^][A-Z0-9^=.\-]{0,15}$/;   // sama dengan perantara (worker): simbol Yahoo yang boleh diminta
+
+  /* alias untuk simbol buatan pengguna: 'Y' + 5 karakter basis-36 (selalu 6 huruf/angka), deterministik; tabrakan → geser */
+  E.mkAlias = (sym, taken) => {
+    const s = String(sym || '').toUpperCase(); let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    const has = (a) => byId.has(a) || (taken && (taken.has ? taken.has(a) : taken.indexOf(a) >= 0));
+    for (let k = 0; k < 400; k++) { const a = 'Y' + ((h + k * 7919) % 60466176).toString(36).toUpperCase().padStart(5, '0'); if (!has(a)) return a; }
+    return null;
+  };
+
+  /* ---------- format angka (id-ID) ---------- */
+  const nfCache = {};
+  const nf = (d) => nfCache[d] || (nfCache[d] = new Intl.NumberFormat('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d }));
+  E.instrFmt = (inst, v) => (isNum(v) ? nf(inst ? inst.dec : 2).format(v) : '–');
+  E.instrPct = (x, d = 2) => (isNum(x) ? (x > 0 ? '+' : x < 0 ? '−' : '') + nf(d).format(Math.abs(x)) + '%' : '–');
+  /* perubahan: persen untuk harga; poin (bukan persen) untuk yield — selisih yield dalam poin persentase */
+  E.instrChg = (inst, px, pc) => {
+    if (!isNum(px) || !isNum(pc) || pc === 0) return { abs: NaN, pct: NaN, txt: '–' };
+    const abs = px - pc, pct = (px / pc - 1) * 100;
+    return { abs, pct, txt: inst && inst.yld ? (abs > 0 ? '+' : abs < 0 ? '−' : '') + nf(3).format(Math.abs(abs)) + ' poin' : E.instrPct(pct) };
+  };
+
+  /* ---------- statistik ---------- */
+  const closes = (b) => b.map((x) => x.c);
+  const barAtOrBefore = (b, t) => { let lo = 0, hi = b.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (b[m].t <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r; };
+  E.instrStats = (bars, inst) => {
+    const b = (bars || []).filter((x) => x && isNum(x.c) && x.c > 0); if (b.length < 2) return null;
+    const n = b.length, last = b[n - 1], ppy = (inst && inst.ppy) || 252;
+    const back = (days) => { const i = barAtOrBefore(b, last.t - days * DAY); return i >= 0 && i < n - 1 ? last.c / b[i].c - 1 : NaN; };
+    const ytdI = (() => { const y = new Date(last.t).getUTCFullYear(); let i = barAtOrBefore(b, Date.UTC(y, 0, 1) - 1); return i >= 0 ? i : -1; })();
+    const perf = { '1H': back(1), '1M': back(30), '3M': back(91), '6M': back(182), '1T': back(365), 'YTD': ytdI >= 0 && ytdI < n - 1 ? last.c / b[ytdI].c - 1 : NaN };
+    const lr = []; for (let i = 1; i < n; i++) lr.push(Math.log(b[i].c / b[i - 1].c));
+    const rec = lr.slice(-Math.min(lr.length, 60)), mean = rec.reduce((s, x) => s + x, 0) / (rec.length || 1);
+    const sd = rec.length > 2 ? Math.sqrt(rec.reduce((s, x) => s + (x - mean) * (x - mean), 0) / (rec.length - 1)) : NaN;
+    let pk = b[0].c, dd = 0; for (const x of b) { if (x.c > pk) pk = x.c; dd = Math.min(dd, x.c / pk - 1); }
+    const yr = b.slice(-Math.min(n, ppy)), hi = Math.max(...yr.map((x) => x.h || x.c)), lo = Math.min(...yr.map((x) => x.l || x.c));
+    return { n, last: last.c, t: last.t, perf, vol: isNum(sd) ? sd * Math.sqrt(ppy) * 100 : NaN, maxDD: dd * 100, hi, lo, fromHi: (last.c / hi - 1) * 100, fromLo: (last.c / lo - 1) * 100 };
+  };
+  /* korelasi imbal-hasil harian (log) pada tanggal yang sama; n = jumlah hari kalender terakhir */
+  E.instrCorr = (a, b, days = 120) => {
+    if (!a || !b || a.length < 10 || b.length < 10) return { r: NaN, n: 0 };
+    const tEnd = Math.min(a[a.length - 1].t, b[b.length - 1].t), t0 = tEnd - days * DAY, mb = new Map(); for (const x of b) mb.set(Math.floor(x.t / DAY), x.c);
+    const xs = [], ys = []; let pa = null, pb = null;
+    for (const x of a) { if (x.t < t0 || x.t > tEnd) continue; const d = Math.floor(x.t / DAY), yb = mb.get(d); if (yb === undefined) continue; if (pa !== null) { xs.push(Math.log(x.c / pa)); ys.push(Math.log(yb / pb)); } pa = x.c; pb = yb; }
+    const n = xs.length; if (n < 15) return { r: NaN, n };
+    const mx = xs.reduce((s, v) => s + v, 0) / n, my = ys.reduce((s, v) => s + v, 0) / n; let sxy = 0, sxx = 0, syy = 0;
+    for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) ** 2; syy += (ys[i] - my) ** 2; }
+    return { r: sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : NaN, n };
+  };
+  E.corrWord = (r) => (!isNum(r) ? 'belum cukup data' : Math.abs(r) < 0.2 ? 'hampir tak terkait' : (r > 0 ? 'searah' : 'berlawanan') + (Math.abs(r) >= 0.6 ? ' kuat' : Math.abs(r) >= 0.4 ? ' sedang' : ' lemah'));
+
+  /* ---------- analisis teknikal instrumen ---------- */
+  /* mesin saham membulatkan level ke kelipatan tick BEI dan menghitung skor volume; keduanya tidak berlaku di sini:
+     bulatkan ke jumlah desimal instrumen selama analisis, dan skor teknikal dihitung tanpa kelompok volume. */
+  E.analyzeInstr = (bars, inst, k) => {
+    const dec = inst ? inst.dec : 2, f = Math.pow(10, Math.max(dec, 0)), orig = E.roundTick;
+    E.roundTick = (p) => Math.round(p * f) / f;
+    try {
+      const A = E.analyze(bars, { k: k || 'd' }); if (!A) return null;
+      const g = A.groups || {}, parts = [['trend', 3], ['momentum', 3], ['structure', 2], ['position', 2]].filter((p) => isNum(g[p[0]]));
+      const w = parts.reduce((s, p) => s + p[1], 0);
+      A.iscore = w ? Math.round(parts.reduce((s, p) => s + g[p[0]] * p[1], 0) / w) : null;
+      return A;
+    } finally { E.roundTick = orig; }
+  };
+  E.scoreWord = (s) => (!isNum(s) ? 'belum cukup data' : s >= 70 ? 'condong naik (kuat)' : s >= 55 ? 'condong naik' : s >= 45 ? 'netral / sideways' : s >= 30 ? 'condong turun' : 'condong turun (kuat)');
+  /* ringkasan bahasa Indonesia dari angka mesin (bukan dari teks mesin saham) */
+  E.instrSummary = (A, inst) => {
+    if (!A || !A.last) return [];
+    const L = A.last, out = [], f = (v) => E.instrFmt(inst, v), ok = isNum;
+    if (ok(L.ma50) && ok(L.ma200)) out.push(`Harga ${L.c > L.ma50 ? 'di atas' : 'di bawah'} MA50 (${f(L.ma50)}) dan ${L.c > L.ma200 ? 'di atas' : 'di bawah'} MA200 (${f(L.ma200)}).`);
+    if (ok(L.rsi)) out.push(`RSI(14) ${L.rsi.toFixed(0)}: ${L.rsi >= 70 ? 'jenuh beli (rawan koreksi)' : L.rsi <= 30 ? 'jenuh jual (rawan pantulan)' : L.rsi >= 55 ? 'momentum menguat' : L.rsi <= 45 ? 'momentum melemah' : 'netral'}.`);
+    if (ok(L.macd) && ok(L.sig)) out.push(`MACD ${L.macd > L.sig ? 'di atas' : 'di bawah'} sinyal, histogram ${L.hist > L.histPrev ? 'menguat' : 'melemah'}.`);
+    if (ok(L.adx)) out.push(`ADX ${L.adx.toFixed(0)}: tren ${L.adx >= 25 ? 'kuat' : L.adx >= 18 ? 'sedang' : 'lemah / sideways'}${ok(L.pdi) && ok(L.mdi) ? ` (arah ${L.pdi > L.mdi ? 'naik' : 'turun'})` : ''}.`);
+    if (ok(L.atr) && L.c > 0) out.push(`ATR(14) ${f(L.atr)} (±${(L.atr / L.c * 100).toFixed(2).replace('.', ',')}% per hari).`);
+    const lv = (A.levels || []).filter((x) => isNum(x.price)), sup = lv.filter((x) => x.price < L.c).sort((p, q) => q.price - p.price)[0], res = lv.filter((x) => x.price > L.c).sort((p, q) => p.price - q.price)[0];
+    if (res) out.push(`Resistance terdekat ${f(res.price)} (${E.instrPct((res.price / L.c - 1) * 100, 1)}).`);
+    if (sup) out.push(`Support terdekat ${f(sup.price)} (${E.instrPct((sup.price / L.c - 1) * 100, 1)}).`);
+    return out;
+  };
+
+  /* ---------- peta sektor BEI dari saham yang sudah termuat (hanya data asli) ---------- */
+  E.heat = (rows) => {
+    const m = new Map();
+    for (const r of rows || []) { if (!r || !r.sector) continue; const g = m.get(r.sector) || { sector: r.sector, n: 0, d1: [], m1: [], a50: 0, a50n: 0, a200: 0, a200n: 0, codes: [] }; g.n++; g.codes.push(r.code);
+      if (isNum(r.d1)) g.d1.push(r.d1); if (isNum(r.m1)) g.m1.push(r.m1); if (typeof r.a50 === 'boolean') { g.a50n++; if (r.a50) g.a50++; } if (typeof r.a200 === 'boolean') { g.a200n++; if (r.a200) g.a200++; } m.set(r.sector, g); }
+    const avg = (a) => (a.length ? a.reduce((s, x) => s + x, 0) / a.length : NaN);
+    return [...m.values()].map((g) => ({ sector: g.sector, n: g.n, d1: avg(g.d1), m1: avg(g.m1), p50: g.a50n ? g.a50 / g.a50n * 100 : NaN, p200: g.a200n ? g.a200 / g.a200n * 100 : NaN, codes: g.codes })).sort((a, b) => (isNum(b.d1) ? b.d1 : -1e9) - (isNum(a.d1) ? a.d1 : -1e9));
+  };
+  E.breadth = (rows) => { let up = 0, dn = 0, fl = 0, a50 = 0, a50n = 0; for (const r of rows || []) { if (!r) continue; if (isNum(r.d1)) { if (r.d1 > 0.0001) up++; else if (r.d1 < -0.0001) dn++; else fl++; } if (typeof r.a50 === 'boolean') { a50n++; if (r.a50) a50++; } } return { up, dn, fl, n: up + dn + fl, p50: a50n ? a50 / a50n * 100 : NaN }; };
+
+  /* ---------- prompt untuk Claude (disalin pengguna; tanpa jam palsu) ---------- */
+  E.instrPrompt = (inst, st, A, ctx) => {
+    ctx = ctx || {}; const f = (v) => E.instrFmt(inst, v), p = (x) => E.instrPct(x, 2), L = [];
+    L.push(`Analisis ${inst.label} (${inst.name}) untuk keputusan investasi saya di BEI. Gunakan bahasa Indonesia, ringkas, dan sebutkan asumsi/ketidakpastian.`);
+    L.push('', `DATA (Yahoo Finance, tidak resmi & tertunda; simbol ${inst.y}; per ${ctx.asOf || 'terakhir tersedia'}):`);
+    if (st) { L.push(`- Terakhir: ${f(st.last)}${inst.ccy && inst.ccy !== 'poin' ? ' ' + inst.ccy : ''} | 1H ${p(st.perf['1H'] * 100)} | 1M ${p(st.perf['1M'] * 100)} | 3M ${p(st.perf['3M'] * 100)} | 6M ${p(st.perf['6M'] * 100)} | 1T ${p(st.perf['1T'] * 100)} | YTD ${p(st.perf.YTD * 100)}`);
+      L.push(`- Volatilitas tahunan (≈, 60 hari): ${isNum(st.vol) ? st.vol.toFixed(1).replace('.', ',') + '%' : '–'} | Drawdown maks. (periode data): ${st.maxDD.toFixed(1).replace('.', ',')}% | 52 mgg: ${f(st.lo)} – ${f(st.hi)} (${p(st.fromHi)} dari puncak)`); }
+    if (A) { L.push(`- Teknikal: tren ${A.trend}, skor teknikal ${A.iscore == null ? '–' : A.iscore}/100 (${E.scoreWord(A.iscore)}).`); for (const s of E.instrSummary(A, inst)) L.push('  · ' + s); }
+    if (ctx.corr && ctx.corr.length) L.push('- Korelasi harian ±120 hari: ' + ctx.corr.map((c) => `${c.label} ${isNum(c.r) ? c.r.toFixed(2).replace('.', ',') : '–'}`).join(', '));
+    if (ctx.news && ctx.news.length) { L.push('', 'JUDUL BERITA TERKAIT (sumber otomatis; periksa sendiri):'); for (const n of ctx.news.slice(0, 6)) L.push(`- ${n}`); }
+    L.push('', 'TUGAS:', `1) Kondisi ${inst.label} saat ini: tren, momentum, level kunci.`, `2) Apa dampaknya ke saham-saham BEI (sektor yang diuntungkan/dirugikan) dan ke IHSG?`, '3) Skenario naik / sideways / turun beserta pemicu yang perlu dipantau.', '4) Risiko & hal yang tidak bisa disimpulkan dari data di atas.', 'Ini bukan nasihat investasi; saya yang memutuskan.');
+    return L.join('\n');
+  };
+})();
+
 /* ===== core.js ===== */
 /* MEJA TRADING — inti aplikasi: state, penyimpanan (localStorage + db), jam WIB real-time, seri data, dialog, router. */
 const UI = (function () {
@@ -3646,8 +3831,9 @@ const UI = (function () {
   /* ================= ROUTER & SHELL ================= */
   let cur = 'home';
   U.route = () => (location.hash || '#').replace(/^#/, '') || 'home';
+  U.sub = () => U.route().split('/')[1] || '';   // sub-rute, mis. #pasar/SPX
   U.go = (id) => { const h = id === 'home' ? '' : '#' + id; if (location.hash.replace('#', '') === (id === 'home' ? '' : id)) U.rerender(); else location.hash = h; if (!h && location.hash) history.replaceState(null, '', location.pathname + location.search); };
-  U.rerender = () => { const y = window.scrollY, v = $('#view'); if (!v) return; const ae = document.activeElement, aid = ae && ae.id && v.contains(ae) ? ae.id : null, asel = aid && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null; const id = U.route(), mod = U.mods[id]; cur = mod ? id : 'home'; v.className = 'view v-' + cur; try { (mod || U.mods.home).render(v); } catch (e) { console.error(e); v.innerHTML = `<div class="empty"><p>Terjadi kesalahan menampilkan layar ini: ${esc(e.message)}</p><button class="btn" data-act="nav" data-to="home">Kembali ke Meja</button></div>`; } if (mod) window.scrollTo(0, y); if (aid) { const n = document.getElementById(aid); if (n && n !== document.activeElement) { try { n.focus({ preventScroll: true }); if (asel && n.setSelectionRange) n.setSelectionRange(asel[0], asel[1]); } catch (e) { /* abaikan */ } } } headerUpdate(); };
+  U.rerender = () => { const y = window.scrollY, v = $('#view'); if (!v) return; const ae = document.activeElement, aid = ae && ae.id && v.contains(ae) ? ae.id : null, asel = aid && typeof ae.selectionStart === 'number' ? [ae.selectionStart, ae.selectionEnd] : null; const id = U.route().split('/')[0], mod = U.mods[id]; cur = mod ? id : 'home'; v.className = 'view v-' + cur; try { (mod || U.mods.home).render(v); } catch (e) { console.error(e); v.innerHTML = `<div class="empty"><p>Terjadi kesalahan menampilkan layar ini: ${esc(e.message)}</p><button class="btn" data-act="nav" data-to="home">Kembali ke Meja</button></div>`; } if (mod) window.scrollTo(0, y); if (aid) { const n = document.getElementById(aid); if (n && n !== document.activeElement) { try { n.focus({ preventScroll: true }); if (asel && n.setSelectionRange) n.setSelectionRange(asel[0], asel[1]); } catch (e) { /* abaikan */ } } } headerUpdate(); };
   U.cur = () => cur;
   U.act('nav', (el) => { const to = el.dataset.to; window.scrollTo(0, 0); U.go(to); });
   const clockTxt = (w) => E.hms(w), dateTxt = (w) => `${E.DAYS[E.parts(w).wd]}, ${E.fmtDate(w)} WIB`;
@@ -3762,7 +3948,7 @@ const UI = (function () {
   U.candle = function (host, o0) {
     host.innerHTML = ''; host.classList.add('chart'); const cv = document.createElement('canvas'); cv.className = 'cv'; host.appendChild(cv);
     const zb = document.createElement('div'); zb.className = 'cz'; zb.innerHTML = '<button type="button" data-z="in" aria-label="Perbesar">＋</button><button type="button" data-z="out" aria-label="Perkecil">－</button><button type="button" data-z="reset" aria-label="Reset tampilan">⟲</button>'; host.appendChild(zb);
-    const ctx = cv.getContext('2d'); let o = Object.assign({ height: 320, vol: true }, o0), W = 0, H = 0, cross = null; const view = o.view || { n: 90, off: 0 }; view.off = view.off || 0;
+    const ctx = cv.getContext('2d'); let o = Object.assign({ height: 320, vol: true }, o0), W = 0, H = 0, cross = null; const PX = (x) => (o.fmtPx || fx.px)(x); const view = o.view || { n: 90, off: 0 }; view.off = view.off || 0;
     const API = { view, set: (n) => { o = Object.assign(o, n); draw(); }, redraw: () => draw(), destroy: () => { ro.disconnect(); host.innerHTML = ''; } };
     const size = () => { const r = host.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; W = Math.max(200, r.width); H = o.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
     function draw() {
@@ -3779,7 +3965,7 @@ const UI = (function () {
       ctx.font = fnt(10); ctx.textBaseline = 'middle'; ctx.lineWidth = 1;
       // grid + sumbu harga
       const st = niceStep(hi - lo, Math.max(3, Math.floor(ph / 55)));
-      for (let p = Math.ceil(lo / st) * st; p < hi; p += st) { const y = Math.round(yP(p)) + 0.5; ctx.strokeStyle = C.ln; ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(plotL, y); ctx.lineTo(plotR, y); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = C.mu; ctx.textAlign = 'left'; ctx.fillText(fx.px(p), plotR + 5, y); }
+      for (let p = Math.ceil(lo / st) * st; p < hi; p += st) { const y = Math.round(yP(p)) + 0.5; ctx.strokeStyle = C.ln; ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.moveTo(plotL, y); ctx.lineTo(plotR, y); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = C.mu; ctx.textAlign = 'left'; ctx.fillText(PX(p), plotR + 5, y); }
       // sumbu waktu
       const intra = bars[0].t % E.DAY !== 0, every = Math.max(1, Math.ceil(70 / sw)); ctx.textAlign = 'center'; ctx.fillStyle = C.mu; let lastDay = null;
       for (let i = i0; i <= i1; i += 1) { const day = E.dayStart(bars[i].t); if (i % every === 0 || (intra && day !== lastDay && i === i0)) { const x = xi(i); if (x > plotL + 20 && x < plotR - 20) ctx.fillText(intra ? (day !== lastDay ? E.fmtDate(bars[i].t, false) : E.hm(bars[i].t)) : E.fmtDate(bars[i].t, E.parts(bars[i].t).m === 1 && E.parts(bars[i].t).d <= 7), x, H - 7); } lastDay = day; }
@@ -3799,7 +3985,7 @@ const UI = (function () {
       // garis level (label di sumbu kanan)
       for (const l of o.lines || []) { if (!(l.price >= lo && l.price <= hi)) continue; const y = Math.round(yP(l.price)) + 0.5; ctx.strokeStyle = l.color || C.mu; ctx.setLineDash(l.dash === false ? [] : [5, 4]); ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.moveTo(plotL, y); ctx.lineTo(plotR, y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; if (l.label) { const t = l.label; ctx.font = fnt(9, 700); const tw = Math.min(axisW - 2, ctx.measureText(t).width + 6); ctx.fillStyle = l.color || C.mu; ctx.fillRect(plotR + 1, y - 7, tw, 14); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(t, plotR + 4, y); ctx.font = fnt(10); } }
       // harga terakhir
-      if (view.off === 0) { const b = bars[n - 1], pv = bars[n - 2], y = Math.round(yP(b.c)) + 0.5, col = b.c >= pv.c ? C.up : C.dn; ctx.strokeStyle = col; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(plotL, y); ctx.lineTo(plotR, y); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = col; ctx.fillRect(plotR + 1, y - 8, axisW - 2, 16); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = fnt(10, 700); ctx.fillText(fx.px(b.c), plotR + 4, y); ctx.font = fnt(10); }
+      if (view.off === 0) { const b = bars[n - 1], pv = bars[n - 2], y = Math.round(yP(b.c)) + 0.5, col = b.c >= pv.c ? C.up : C.dn; ctx.strokeStyle = col; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(plotL, y); ctx.lineTo(plotR, y); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = col; ctx.fillRect(plotR + 1, y - 8, axisW - 2, 16); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.font = fnt(10, 700); ctx.fillText(PX(b.c), plotR + 4, y); ctx.font = fnt(10); }
       // volume
       if (o.vol) { let mv = 0; for (let i = i0; i <= i1; i++) mv = Math.max(mv, bars[i].v); ctx.save(); ctx.beginPath(); ctx.rect(plotL, vT, plotW, volH); ctx.clip(); for (let i = i0; i <= i1; i++) { const b = bars[i], h = mv ? b.v / mv * (volH - 2) : 0; ctx.fillStyle = b.c >= b.o ? C.up : C.dn; ctx.globalAlpha = 0.5; ctx.fillRect(xi(i) - bw / 2, vT + volH - h, bw, h); } ctx.globalAlpha = 1; ctx.restore(); ctx.fillStyle = C.mu; ctx.textAlign = 'left'; ctx.fillText('Vol', plotL + 4, vT + 7); }
       // sub-panel
@@ -3814,10 +4000,10 @@ const UI = (function () {
       // crosshair
       if (cross) {
         const i = Math.max(i0, Math.min(i1, Math.round((cross.x - plotL) / sw - 0.5 + start))), b = bars[i], x = xi(i); ctx.strokeStyle = C.mu; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, pT); ctx.lineTo(Math.round(x) + 0.5, H - padB); ctx.stroke();
-        if (cross.y >= pT && cross.y <= pT + ph) { ctx.beginPath(); ctx.moveTo(plotL, cross.y); ctx.lineTo(plotR, cross.y); ctx.stroke(); const pv = hi - (cross.y - pT) / ph * (hi - lo); ctx.setLineDash([]); ctx.fillStyle = C.tx; ctx.fillRect(plotR + 1, cross.y - 8, axisW - 2, 16); ctx.fillStyle = C.bg; ctx.textAlign = 'left'; ctx.fillText(fx.px(pv), plotR + 4, cross.y); }
+        if (cross.y >= pT && cross.y <= pT + ph) { ctx.beginPath(); ctx.moveTo(plotL, cross.y); ctx.lineTo(plotR, cross.y); ctx.stroke(); const pv = hi - (cross.y - pT) / ph * (hi - lo); ctx.setLineDash([]); ctx.fillStyle = C.tx; ctx.fillRect(plotR + 1, cross.y - 8, axisW - 2, 16); ctx.fillStyle = C.bg; ctx.textAlign = 'left'; ctx.fillText(PX(pv), plotR + 4, cross.y); }
         ctx.setLineDash([]); const pv = bars[i - 1], chg = pv ? (b.c / pv.c - 1) * 100 : NaN;
-        const rows = [`${E.fmtDate(b.t)}${intra ? ' ' + E.hm(b.t) : ''}${b.m ? ' · manual' : ''}`, `O ${fx.px(b.o)}  H ${fx.px(b.h)}`, `L ${fx.px(b.l)}  C ${fx.px(b.c)} ${isNum(chg) ? '(' + fx.pct(chg, 2) + ')' : ''}`, `Vol ${fx.vol(b.v)}`];
-        for (const ov of o.overlays || []) if (isNum(ov.values[i]) && ov.name) rows.push(`${ov.name} ${fx.px(ov.values[i])}`);
+        const rows = [`${E.fmtDate(b.t)}${intra ? ' ' + E.hm(b.t) : ''}${b.m ? ' · manual' : ''}`, `O ${PX(b.o)}  H ${PX(b.h)}`, `L ${PX(b.l)}  C ${PX(b.c)} ${isNum(chg) ? '(' + fx.pct(chg, 2) + ')' : ''}`, `Vol ${fx.vol(b.v)}`].filter((x) => o.vol !== false || !/^Vol /.test(String(x)));
+        for (const ov of o.overlays || []) if (isNum(ov.values[i]) && ov.name) rows.push(`${ov.name} ${PX(ov.values[i])}`);
         if (hasSub && o.subData) { if (o.sub === 'rsi' && isNum(o.subData.rsi[i])) rows.push('RSI ' + fx.n1(o.subData.rsi[i])); if (o.sub === 'macd' && isNum(o.subData.hist[i])) rows.push('Hist ' + fx.n2(o.subData.hist[i])); }
         ctx.font = fnt(10); const tw = Math.max(...rows.map((r) => ctx.measureText(r).width)) + 12, th = rows.length * 13 + 8, bx = x > W / 2 ? plotL + 6 : plotR - tw - 6;
         ctx.fillStyle = C.bg; ctx.globalAlpha = 0.93; ctx.fillRect(bx, pT + 4, tw, th); ctx.globalAlpha = 1; ctx.strokeStyle = C.ln; ctx.strokeRect(bx + 0.5, pT + 4.5, tw - 1, th - 1); ctx.fillStyle = C.tx; ctx.textAlign = 'left'; rows.forEach((r, k) => ctx.fillText(r, bx + 6, pT + 14 + k * 13));
@@ -3876,7 +4062,7 @@ const UI = (function () {
     const A = E.analyze(bars, { k: o.k || 'd' }); if (A.insufficient) { host.innerHTML = U.empty('Data terlalu sedikit (butuh ≥ 5 bar).'); return null; }
     const ov = []; if (o.ma !== false) { ov.push({ name: 'MA20', values: A.ma[20], color: css('--c-ma20') || '#e8a317' }, { name: 'MA50', values: A.ma[50], color: '#3b82f6' }, { name: 'MA200', values: A.ma[200], color: '#a855f7', w: 1.2 }); }
     const lines = o.lines || [], zones = o.zones || [];
-    const ch = U.candle(host, { bars, height: o.height || 340, overlays: ov, band: o.bb ? { up: A.bb.up, lo: A.bb.lo } : null, lines, zones, marks: o.marks, sub: o.sub || null, subData: o.sub === 'rsi' ? { rsi: A.rsi } : o.sub === 'macd' ? { macd: A.macd.macd, signal: A.macd.signal, hist: A.macd.hist } : null, watermark: (o.slot === 'i' ? U.srcOf(code, 'i') : U.srcOf(code)) === 'demo' ? 'SIMULASI' : '', view: o.view || { n: o.n || 90, off: 0 }, view0: o.n || 90, onCross: o.onCross });
+    const ch = U.candle(host, { bars, height: o.height || 340, overlays: ov, band: o.bb ? { up: A.bb.up, lo: A.bb.lo } : null, lines, zones, marks: o.marks, sub: o.sub || null, subData: o.sub === 'rsi' ? { rsi: A.rsi } : o.sub === 'macd' ? { macd: A.macd.macd, signal: A.macd.signal, hist: A.macd.hist } : null, watermark: o.watermark != null ? o.watermark : (o.slot === 'i' ? U.srcOf(code, 'i') : U.srcOf(code)) === 'demo' ? 'SIMULASI' : '', fmtPx: o.fmtPx, vol: o.vol !== false, view: o.view || { n: o.n || 90, off: 0 }, view0: o.n || 90, onCross: o.onCross });
     return ch;
   };
 })(UI);
@@ -3900,6 +4086,7 @@ const UI = (function () {
     pelosi: P('<path d="M3 9l9-5 9 5"/><path d="M5.5 9v9M9.5 9v9M14.5 9v9M18.5 9v9M3 20.5h18"/>'),
     ya: P('<path d="M5 12.5l4.5 4.5L19 7"/>'),
     paper: P('<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>'),
+    pasar: P('<path d="M3 20h18"/><path d="M5 16l4-5 3 3 6-8"/><path d="M15 6h3.5v3.5"/>'),
     data: P('<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>')
   };
   U.META = [
@@ -3945,7 +4132,7 @@ const UI = (function () {
     analyst: () => { const A = U.analysis(S.active); return A ? `${S.active} · teknikal ${A.score}` : 'Butuh data'; },
     pelosi: () => { const n = S.ins.length + S.us.length; return n ? `${n} catatan` : 'Insider & Kongres'; }
   };
-  const NAV = [['scanner', 'SCAN'], ['news', 'NEWS'], ['entry', 'ENTRY'], ['exit', 'EXIT'], ['replay', 'REPLAY'], ['ya', 'YA'], ['paper', 'PAPER']];
+  const NAV = [['scanner', 'SCAN'], ['news', 'NEWS'], ['entry', 'ENTRY'], ['exit', 'EXIT'], ['replay', 'REPLAY'], ['pasar', 'PASAR'], ['ya', 'YA'], ['paper', 'PAPER']];
   MOD('home', {
     name: 'MEJA',
     render(root) {
@@ -3959,7 +4146,7 @@ const UI = (function () {
         <div class="tiles">${tiles}</div></div>
       <div class="databar ${nReal ? '' : 'sim'}"><div><b>Data harga</b><span>${[nAuto ? `${nAuto} saham OTOMATIS (Yahoo Finance)` : '', nCsv ? `${nCsv} dari CSV/manual` : '', nSim ? `${nSim} simulasi (berlabel SIM)` : ''].filter(Boolean).join(' · ') || 'Belum ada data asli'}. ${nAuto ? 'Harga otomatis tertunda ±10–15 menit &amp; tidak resmi.' : 'Harga tidak real-time: dimuat dari CSV atau diketik.'}</span></div><button class="btn pri sm" data-act="tk.load">Muat data</button></div>
       <section class="card"><div class="ch"><h3>Watchlist</h3><span class="mu">Ketuk baris untuk membuka ANALYST</span></div>${wl ? `<div class="tw"><table class="tb tap"><thead><tr><th>Kode</th><th class="num">Harga</th><th class="num">%</th><th>40 bar</th><th class="num">Skor</th></tr></thead><tbody>${wl}</tbody></table></div>` : U.empty('Watchlist kosong.')}</section>
-      ${U.live ? U.live.homeCard() + U.live.marketCard() : ''}
+      ${U.instr ? U.instr.homeCard() : ''}${U.live ? U.live.homeCard() + U.live.marketCard() : ''}
       <p class="disc">Alat bantu riset &amp; edukasi — <b>bukan rekomendasi investasi</b>. Jam &amp; status bursa mengikuti WIB real-time; ${U.live && U.live.supported ? 'harga <b>tidak</b> real-time (data otomatis dari Yahoo Finance tertunda ±10–15 menit &amp; tidak resmi; atau CSV/harga manual yang Anda muat; atau data SIMULASI berlabel).' : 'harga <b>tidak</b> real-time (berasal dari CSV/harga manual yang Anda muat atau data SIMULASI berlabel).'} Alert hanya aktif saat halaman ini terbuka.${U.live && U.live.supported ? ' <a href="tentang.html">Tentang &amp; privasi</a>' : ''}</p>`;
     }
   });
@@ -5579,7 +5766,7 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
 
   /* ---------- berita: pengambil lintas-sumber ada di feeds.js (memakai L.i) ---------- */
   const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? String(u).slice(0, 500) : '');
-  const newsTick = () => { if (L.newsTick) L.newsTick(); };
+  const newsTick = () => { if (L.newsTick) L.newsTick(); if (L.instrTick) L.instrTick(); };
 
   /* ---------- penyimpanan & tampilan ---------- */
   L.persist = (force) => { // simpan seri otomatis ke perangkat: tidak tiap siklus (hemat tulis), maks 8 kode sekali jalan
@@ -6018,6 +6205,270 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
     const raw = U.ui.linkTxt || ''; if (!String(raw).trim()) { U.toast('Tempel alamat artikel dulu', 'warn'); return; }
     if (el) el.disabled = true; U.toast('Mengambil…', 'info', 1500);
     const r = await L.addLink(raw, { code: S.active, mode: 'auto' }), m = L.linkMsg(r); if (r.ok) U.ui.linkTxt = ''; U.toast(m[0], m[1], 6000); U.rerender();
+  });
+})(UI);
+
+/* ===== instr.js ===== */
+/* MEJA TRADING — klien data PASAR (indeks, kurs, komoditas, kripto, yield).
+   Memakai perantara /api yang sama dengan live.js (quotes?y= dan daily?y=). Data instrumen TIDAK masuk SER
+   (supaya tidak ikut SCANNER); disimpan di sini dan di localStorage (mt.live.q / mt.live.ib). */
+(function (U) {
+  const L = U.live, { E, S } = U; if (!L || !L.i) return;
+  const { api, errOf, errText } = L.i, st = L.st, isNum = E.isNum, DAY = 86400000, WIB = 7 * 3600e3;
+  const X = (U.instr = { Q: {}, B: {}, corr: {}, busy: false, err: '', okAt: 0, next: 0, fails: 0, loading: {}, lastOpen: [] });
+  const LSQ = 'mt.live.q', LSB = 'mt.live.ib';
+
+  /* ---------- daftar instrumen (bawaan + simbol Yahoo buatan sendiri) ---------- */
+  const customs = () => (Array.isArray(S.pref.custom) ? S.pref.custom.filter((c) => c && c.id && c.y) : []);
+  X.all = () => E.INSTR.concat(customs().map((c) => ({ id: c.id, y: c.y, label: c.y.replace(/\.JK$/, ''), name: c.name || c.y, grp: 'cus', dec: isNum(c.dec) ? c.dec : 2, ppy: 252, kw: '', ccy: c.ccy || '', unv: false, custom: true })));
+  X.get = (id) => X.all().find((x) => x.id === id) || null;
+  X.ok = () => L.supported && L.on() && st.avail === 'yes' && st.ver >= 4;   // menunggu ping dulu: Worker lama tidak ditembak /quotes
+  X.legacy = () => L.supported && st.avail === 'yes' && st.ver > 0 && st.ver < 4;
+
+  /* ---------- simpan / muat ---------- */
+  const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  const pickLoad = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  X.persist = () => {
+    const q = {}; for (const id in X.Q) q[id] = X.Q[id];
+    keep(LSQ, { at: X.okAt, q });
+    const ids = X.lastOpen.slice(-8), b = {}; for (const id of ids) if (X.B[id]) b[id] = { at: X.B[id].at, bars: X.B[id].bars.slice(-300) };
+    if (!keep(LSB, b)) { try { localStorage.removeItem(LSB); } catch (e) { /* abaikan */ } }
+  };
+  (() => {
+    const q = pickLoad(LSQ); if (q && q.q && typeof q.q === 'object') { X.Q = q.q; X.okAt = q.at || 0; }
+    const b = pickLoad(LSB); if (b && typeof b === 'object') for (const id in b) if (b[id] && Array.isArray(b[id].bars) && b[id].bars.length) { X.B[id] = { at: b[id].at || 0, bars: b[id].bars, src: 'cache' }; X.lastOpen.push(id); }
+  })();
+
+  /* ---------- konversi bar (presisi desimal sesuai instrumen, bukan 2 desimal seperti saham) ---------- */
+  const sig = (x) => +Number(x).toPrecision(8);
+  X.toBars = (it) => {
+    if (!it || !it.ts || !it.c) return [];
+    const n = Math.min(it.ts.length, it.c.length), out = []; let last = -1;
+    for (let i = 0; i < n; i++) {
+      const ts = it.ts[i], c = it.c[i], o = it.o ? it.o[i] : c, h = it.h ? it.h[i] : c, l = it.l ? it.l[i] : c, v = it.v ? it.v[i] : 0;
+      if (![ts, c].every((x) => typeof x === 'number' && isFinite(x)) || c <= 0) continue;
+      const oo = typeof o === 'number' && isFinite(o) && o > 0 ? o : c, hh = typeof h === 'number' && isFinite(h) && h > 0 ? h : c, ll = typeof l === 'number' && isFinite(l) && l > 0 ? l : c;
+      const t = Math.floor((ts * 1000 + WIB) / DAY) * DAY, b = { t, o: sig(oo), h: sig(Math.max(hh, oo, c)), l: sig(Math.min(ll, oo, c)), c: sig(c), v: typeof v === 'number' && isFinite(v) && v > 0 ? Math.round(v) : 0 };
+      if (t === last) out[out.length - 1] = b; else if (t > last) { out.push(b); last = t; }
+    }
+    return out;
+  };
+
+  /* ---------- harga ringkas (quotes) ---------- */
+  const failMsg = (e) => errText(errOf(e));
+  X.fetchQuotes = async (ids) => {
+    const list = ids.map((id) => X.get(id)).filter(Boolean); if (!list.length) return 0;
+    let got = 0, rate = false;
+    for (let i = 0; i < list.length; i += 10) {
+      const part = list.slice(i, i + 10), r = await api('quotes?y=' + encodeURIComponent(part.map((x) => x.y).join(',')), 20000);
+      if (!r.ok || !r.j || r.j.ok !== true) { const e = r.j && r.j.err ? r.j.err : 'http_' + r.status; throw Object.assign(new Error(e), { code: e }); }
+      for (const inst of part) {
+        const it = r.j.items && r.j.items[inst.y.toUpperCase()]; if (!it) continue;
+        if (!it.ok) { if (it.err === 'rate_limited') rate = true; X.Q[inst.id] = Object.assign({}, X.Q[inst.id] || {}, { err: it.err || 'gagal', errAt: Date.now() }); continue; }
+        X.Q[inst.id] = { px: it.px, pc: it.pc, t: it.t, bt: it.bt, spark: it.spark, ccy: it.ccy, nm: it.name, at: Date.now() }; got++;
+      }
+    }
+    if (rate && !got) throw Object.assign(new Error('rate_limited'), { code: 'rate_limited' });
+    return got;
+  };
+  X.refresh = async (ids, force) => {
+    if (!X.ok() || X.busy) return false; const now = Date.now(); if (!force && now < X.next) return false;
+    X.busy = true; X.err = '';
+    try {
+      const n = await X.fetchQuotes(ids || X.all().map((x) => x.id)); X.fails = 0;
+      if (n) { X.okAt = Date.now(); X.persist(); } else X.err = 'no_data';
+    } catch (e) { X.fails++; X.err = errOf(e); if (e && e.code) X.err = e.code; }
+    finally { X.busy = false; X.next = Date.now() + Math.min(600, 60 * Math.pow(2, Math.min(X.fails, 3))) * 1000; X.redraw(); }
+    return !X.err;
+  };
+
+  /* ---------- riwayat harian (daily?y=) ---------- */
+  X.barsOf = (id) => {
+    if (id === 'IHSG') { const s = U.seriesOf('IHSG').d; if (s && s.src && s.src !== 'demo' && s.bars && s.bars.length >= 30) return s.bars; }
+    const b = X.B[id]; return b && b.bars && b.bars.length ? b.bars : null;
+  };
+  X.fetchBars = async (inst, range) => {
+    const r = await api(`daily?y=${encodeURIComponent(inst.y)}&range=${range || '1y'}`, 25000);
+    if (!r.ok || !r.j || r.j.ok !== true) { const e = r.j && r.j.err ? r.j.err : 'http_' + r.status; throw Object.assign(new Error(e), { code: e }); }
+    const it = r.j.items && r.j.items[inst.y.toUpperCase()]; if (!it || it.ok === false) { const e = it && it.err ? it.err : 'no_data'; throw Object.assign(new Error(e), { code: e }); }
+    const bars = X.toBars(it); if (bars.length < 5) throw Object.assign(new Error('no_data'), { code: 'no_data' });
+    return bars;
+  };
+  X.loadBars = async (id, force) => {
+    const inst = X.get(id); if (!inst || !X.ok()) return false; const cur = X.B[id], fresh = cur && cur.src === 'live' && Date.now() - cur.at < 10 * 60e3;
+    if ((fresh && !force) || X.loading[id]) return !!fresh; if (id === 'IHSG' && X.barsOf(id) && !force) return true;
+    X.loading[id] = true; X.err = ''; X.redraw();
+    try { const bars = await X.fetchBars(inst, '1y'); X.B[id] = { at: Date.now(), bars, src: 'live' }; X.lastOpen = X.lastOpen.filter((x) => x !== id).concat(id); X.persist(); return true; }
+    catch (e) { X.err = (e && e.code) || errOf(e); X.barErr = X.barErr || {}; X.barErr[id] = X.err; return false; }
+    finally { delete X.loading[id]; X.redraw(); }
+  };
+
+  /* ---------- korelasi (sesuai permintaan, maks 4 pembanding) ---------- */
+  const REFS = ['IHSG', 'SPX', 'USDIDR', 'GOLDF'];
+  X.loadCorr = async (id) => {
+    const inst = X.get(id); if (!inst || !X.ok() || X.corr[id] === 'busy') return;
+    X.corr[id] = 'busy'; X.redraw();
+    try {
+      const refs = REFS.filter((r) => r !== id).map((r) => X.get(r)).filter(Boolean); const mine = X.barsOf(id); if (!mine) { delete X.corr[id]; return; }
+      const r = await api('daily?y=' + encodeURIComponent(refs.map((x) => x.y).join(',')) + '&range=1y', 25000);
+      if (!r.ok || !r.j || r.j.ok !== true) throw Object.assign(new Error('x'), { code: (r.j && r.j.err) || 'http_' + r.status });
+      const out = [];
+      for (const ref of refs) { const it = r.j.items && r.j.items[ref.y.toUpperCase()]; const bb = it && it.ok !== false ? X.toBars(it) : []; const c = bb.length ? E.instrCorr(mine, bb, 120) : { r: NaN, n: 0 }; out.push({ id: ref.id, label: ref.label, r: c.r, n: c.n }); }
+      X.corr[id] = { at: Date.now(), rows: out };
+    } catch (e) { X.corr[id] = { at: Date.now(), rows: [], err: (e && e.code) || errOf(e) }; }
+    X.redraw();
+  };
+
+  /* ---------- sektor BEI dari seri saham ASLI (bukan simulasi) ---------- */
+  X.sectorRows = () => {
+    const rows = [];
+    for (const u of E.UNIVERSE || []) {
+      const code = u[0], sec = u[2], s = U.seriesOf(code).d; if (!s || !s.src || s.src === 'demo' || !s.bars || s.bars.length < 2) continue;
+      const b = s.bars, n = b.length, c = b[n - 1].c, p = b[n - 2].c; if (!(c > 0 && p > 0)) continue;
+      const i1 = Math.max(0, n - 22), m1 = b[i1].c > 0 ? (c / b[i1].c - 1) * 100 : NaN;
+      let a50 = null, a200 = null; const avg = (k) => { let t = 0; for (let i = n - k; i < n; i++) t += b[i].c; return t / k; };
+      if (n >= 50) a50 = c > avg(50); if (n >= 200) a200 = c > avg(200);
+      rows.push({ code, sector: sec, d1: (c / p - 1) * 100, m1, a50, a200, last: c });
+    }
+    return rows;
+  };
+
+  /* ---------- detak: dipanggil live.js tiap detik; hanya mengambil saat Home / PASAR terlihat ---------- */
+  L.instrTick = () => {
+    if (!X.ok() || X.busy || document.hidden) return; const rt = U.route().split('/')[0], now = Date.now();
+    if (rt === 'pasar') { if (now >= X.next && (!X.okAt || now - X.okAt > 100e3)) X.refresh(); }
+    else if (rt === 'home' && L.on() && st.avail === 'yes') { if (now >= X.next && (!X.okAt || now - X.okAt > 280e3)) X.refresh(X.homeIds()); }
+  };
+  X.homeIds = () => ['IHSG', 'SPX', 'USDIDR', 'GOLDF', 'BTC'];
+  X.failText = failMsg;
+  X.redraw = () => { try { if (U.route().split('/')[0] === 'pasar' && !document.querySelector('.modal') && !(document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))) U.rerender(); else st.dirty = true; } catch (e) { st.dirty = true; } };
+})(UI);
+
+/* ===== mods7.js ===== */
+/* MEJA TRADING — PASAR: IHSG, indeks dunia, kurs, komoditas, kripto, yield AS + peta sektor BEI. */
+(function (U) {
+  const X = U.instr; if (!X) return;
+  const { E, S, $, esc } = U, L = U.live, st = L.st, isNum = E.isNum, WIB = 7 * 3600e3, COLOR = '#0E8F9E';
+  const hmw = (sec) => { const t = sec * 1000 + WIB; return `${E.hm(t)} WIB`; };
+  const dmw = (sec) => { const t = sec * 1000 + WIB; return `${E.fmtDate ? E.fmtDate(t) : E.ymd(t)} ${E.hm(t)} WIB`; };
+  const tone = (v) => (!isNum(v) || v === 0 ? 'flat' : v > 0 ? 'up' : 'down');
+  const ico = U.ICO && U.ICO.pasar ? U.ICO.pasar : '';
+  const head = (extra, back) => `<div class="mh" style="--c:${COLOR}"><button class="back" data-act="nav" data-to="${back || 'home'}" aria-label="Kembali">‹</button><span class="mi">${ico}</span><h2>PASAR</h2>${extra || ''}</div>`;
+  const quote = (inst) => X.Q[inst.id] && isNum(X.Q[inst.id].px) ? X.Q[inst.id] : null;
+  const chg = (inst, q) => (q ? E.instrChg(inst, q.px, q.pc) : { abs: NaN, pct: NaN, txt: '–' });
+  const statusLine = () => {
+    if (X.legacy()) return `<p class="mu warn">Perantara data Anda masih versi lama (v${st.ver}); PASAR butuh v4+. Pasang ulang <code>api/index.js</code> dari paket terbaru.</p>`;
+    if (!L.supported) return '<p class="mu">PASAR butuh perantara data (folder <code>api/</code>) — hanya jalan di alamat Vercel Anda.</p>';
+    if (!L.on()) return '<p class="mu warn">Data otomatis dimatikan (Pengaturan). Menampilkan data tersimpan di perangkat.</p>';
+    const t = X.okAt ? `diperbarui ${E.hm(X.okAt + WIB)} WIB` : 'belum ada pembaruan';
+    return `<p class="mu">${X.busy ? 'Mengambil harga…' : t}${X.err && !X.busy ? ` · <span class="warn">gagal: ${esc(X.failText({ code: X.err }))}</span>` : ''} · tertunda ±10–15 menit, Yahoo Finance (tidak resmi). Jam dalam WIB.</p>`;
+  };
+
+  /* ---------- kartu ringkas ---------- */
+  const card = (inst) => {
+    const q = quote(inst), c = chg(inst, q), tn = tone(c.abs);
+    return `<button class="pcard" data-act="pasar.open" data-id="${esc(inst.id)}"><span class="pl"><b>${esc(inst.label)}</b><small>${esc(inst.name)}</small></span>
+      <span class="pv num">${q ? E.instrFmt(inst, q.px) : '–'}</span><span class="pc ${tn}">${esc(c.txt)}</span><span class="ps">${q && q.spark ? U.spark(q.spark, { w: 90, h: 24 }) : ''}</span></button>`;
+  };
+
+  /* ---------- peta sektor ---------- */
+  const sectorCard = () => {
+    const rows = X.sectorRows();
+    if (!rows.length) return `<section class="card"><div class="ch"><h3>Peta sektor BEI</h3></div>${U.empty('Belum ada saham dengan data <b>asli</b> (otomatis/CSV). Data simulasi sengaja tidak dipakai di sini. Nyalakan data otomatis di Meja.')}</section>`;
+    const heat = E.heat(rows), br = E.breadth(rows), movers = rows.slice().sort((a, b) => b.d1 - a.d1), up = movers.slice(0, 5), dn = movers.slice(-5).reverse();
+    const f1 = (v) => E.instrPct(v, 2), a = (v) => Math.min(1, Math.abs(v) / 2).toFixed(2);
+    return `<section class="card"><div class="ch"><h3>Peta sektor BEI</h3><span class="chip">${rows.length} saham</span></div>
+      <p class="mu">Naik <b class="up">${br.up}</b> · turun <b class="down">${br.dn}</b> · datar ${br.fl}${isNum(br.p50) ? ` · ${br.p50.toFixed(0)}% di atas MA50` : ''}. Perubahan harian rata-rata per sektor (dari seri harga asli yang sudah dimuat).</p>
+      <div class="heat">${heat.map((h) => `<div class="hm ${tone(h.d1)}" style="--a:${a(h.d1)}" title="${esc(h.codes.join(', '))}"><b>${esc(h.sector)}</b><span class="num">${isNum(h.d1) ? f1(h.d1) : '–'}</span><small>${h.n} saham${isNum(h.p50) ? ` · ${h.p50.toFixed(0)}%>MA50` : ''}</small></div>`).join('')}</div>
+      <div class="grid2 mv"><div><h4>Penguat</h4>${up.map((r) => `<div class="mvr"><b>${esc(r.code)}</b><span class="num up">${f1(r.d1)}</span></div>`).join('')}</div><div><h4>Pelemah</h4>${dn.map((r) => `<div class="mvr"><b>${esc(r.code)}</b><span class="num down">${f1(r.d1)}</span></div>`).join('')}</div></div></section>`;
+  };
+
+  /* ---------- daftar ---------- */
+  const GRPS = () => E.INSTR_GROUPS.concat(customs().length ? [{ id: 'cus', name: 'Simbol saya' }] : []);
+  const customs = () => (Array.isArray(S.pref.custom) ? S.pref.custom : []);
+  const list = (root) => {
+    const sel = U.ui.psGrp || 'all', groups = GRPS(), all = X.all(), show = sel === 'all' ? groups : groups.filter((g) => g.id === sel);
+    const seg = `<div class="seg" role="tablist">${[{ id: 'all', name: 'Semua' }].concat(groups).map((g) => `<button class="${g.id === sel ? 'on' : ''}" data-act="pasar.grp" data-g="${g.id}">${esc(g.name)}</button>`).join('')}</div>`;
+    const secs = show.map((g) => { const items = all.filter((x) => x.grp === g.id); return items.length ? `<h4 class="ph">${esc(g.name)}</h4><div class="pgrid">${items.map(card).join('')}</div>` : ''; }).join('');
+    root.innerHTML = `${head(`<button class="btn sm" data-act="pasar.refresh">Segarkan</button>`)}
+      <section class="card">${statusLine()}${seg}${secs}<div class="row"><button class="btn sm" data-act="pasar.add">+ Tambah simbol Yahoo</button></div></section>
+      ${sel === 'all' || sel === 'idn' ? sectorCard() : ''}
+      <p class="disc">Alat bantu riset &amp; edukasi — <b>bukan rekomendasi investasi</b>. Harga dari Yahoo Finance via perantara Anda: tidak resmi, tertunda, dan bisa kosong/salah. Indeks yang tidak tersedia ditandai “–”.</p>`;
+    if (!X.okAt && X.ok() && !X.busy) X.refresh(null, true);
+  };
+
+  /* ---------- detail ---------- */
+  const RANGES = [['1B', 22], ['3B', 66], ['6B', 130], ['1T', 260]];
+  const newsFor = (inst) => {
+    const m = st.mkt && Array.isArray(st.mkt.items) ? st.mkt.items : [], kw = String(inst.kw || '').toLowerCase().split(/\s+/).filter((w) => w.length >= 3); if (!kw.length) return [];
+    return m.filter((x) => { const t = String(x.title || '').toLowerCase(); return kw.every((k) => t.includes(k)); }).slice(0, 5);
+  };
+  const detail = (root, id) => {
+    const inst = X.get(id);
+    if (!inst) { root.innerHTML = `${head('', 'pasar')}${U.empty('Instrumen tidak dikenal: ' + esc(id), '<button class="btn" data-act="nav" data-to="pasar">Kembali ke PASAR</button>')}`; return; }
+    const q = quote(inst), c = chg(inst, q), bars = X.barsOf(id), rng = +U.ui.psRange || 66, tn = tone(c.abs);
+    const A = bars && bars.length >= 20 ? E.analyzeInstr(bars, inst, 'd') : null, stt = bars ? E.instrStats(bars, inst) : null, sm = A ? E.instrSummary(A, inst) : [];
+    const loading = !!X.loading[id], be = X.barErr && X.barErr[id];
+    const chartBox = bars ? '<div id="ps-ch" class="pschart"></div>' : `<div class="pschart">${loading ? U.empty('Mengambil riwayat harga…') : U.empty(be ? 'Riwayat harga gagal diambil: ' + esc(X.failText({ code: be })) : X.ok() ? 'Riwayat harga belum dimuat.' : 'Perantara data belum siap.', X.ok() ? '<button class="btn sm" data-act="pasar.retry">Coba lagi</button>' : '')}</div>`;
+    const perf = stt ? `<div class="tw"><table class="tb pf"><thead><tr><th>1H</th><th>1M</th><th>3M</th><th>6M</th><th>YTD</th><th>1T</th></tr></thead><tbody><tr>${['1H', '1M', '3M', '6M', 'YTD', '1T'].map((k) => { const v = stt.perf[k]; return `<td class="num ${tone(v)}">${isNum(v) ? E.instrPct(v * 100, 1) : '–'}</td>`; }).join('')}</tr></tbody></table></div>` : '';
+    const f = (v) => E.instrFmt(inst, v), pc = (v) => (isNum(v) ? v.toFixed(1).replace('.', ',') + '%' : '–');
+    const sc = A && isNum(A.iscore) ? A.iscore : null;
+    const co = X.corr[id], corrBox = co === 'busy' ? '<p class="mu">Menghitung korelasi…</p>' : co && co.rows && co.rows.length ? `<ul class="pl">${co.rows.map((r) => `<li>${esc(r.label)}: <b>${isNum(r.r) ? r.r.toFixed(2).replace('.', ',') : '–'}</b> <span class="mu">(${E.corrWord(r.r)}${r.n ? `, ${r.n} hari` : ''})</span></li>`).join('')}</ul>` : co && co.err ? `<p class="mu warn">Korelasi gagal: ${esc(X.failText({ code: co.err }))}</p>` : `<button class="btn sm" data-act="pasar.corr" data-id="${esc(id)}"${bars ? '' : ' disabled'}>Hitung korelasi (±120 hari)</button>`;
+    const nw = newsFor(inst);
+    const extra = inst.custom ? `<button class="btn sm dng" data-act="pasar.del" data-id="${esc(id)}">Hapus</button>` : '';
+    root.innerHTML = `${head('', 'pasar')}
+      <section class="card"><div class="ch"><h3>${esc(inst.label)} <small class="mu">${esc(inst.name)}</small></h3>${extra}</div>
+        <div class="pbig"><b class="num">${q ? f(q.px) : '–'}</b> <span class="pc ${tn}">${esc(c.txt)}</span>${inst.ccy && inst.ccy !== 'poin' ? `<span class="mu"> ${esc(inst.ccy)}</span>` : ''}</div>
+        <p class="mu">${q ? `Harga per ${dmw(q.t || q.bt || 0)}` : 'Belum ada harga.'} · simbol ${esc(inst.y)} · ${statusLine().replace(/<\/?p[^>]*>/g, '')}</p>
+        <div class="seg">${RANGES.map(([l, n]) => `<button class="${n === rng ? 'on' : ''}" data-act="pasar.range" data-n="${n}">${l}</button>`).join('')}</div>${chartBox}${perf}</section>
+      ${A ? `<section class="card"><div class="ch"><h3>Analisis teknikal</h3>${sc !== null ? `<span class="chip ${sc >= 55 ? 'up' : sc <= 45 ? 'down' : ''}">skor ${sc}/100 · ${esc(E.scoreWord(sc))}</span>` : ''}</div>
+        <p class="mu">Tren: ${esc(A.trend || '–')}. Skor memakai tren, momentum, struktur &amp; posisi (volume tidak dipakai untuk instrumen ini).</p><ul class="pl">${sm.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></section>` : ''}
+      ${stt ? `<section class="card"><div class="ch"><h3>Statistik</h3></div><div class="grid2"><div><span class="mu">Volatilitas tahunan (60 hr)</span><br><b>${pc(stt.vol)}</b></div><div><span class="mu">Drawdown maks. periode data</span><br><b class="down">${pc(stt.maxDD)}</b></div><div><span class="mu">Rentang 52 minggu</span><br><b>${f(stt.lo)} – ${f(stt.hi)}</b></div><div><span class="mu">Dari puncak / dasar</span><br><b>${pc(stt.fromHi)} / +${pc(stt.fromLo)}</b></div></div></section>` : ''}
+      <section class="card"><div class="ch"><h3>Keterkaitan</h3></div>${corrBox}<p class="fine">Korelasi imbal hasil harian, bukan sebab-akibat. Pembanding: IHSG, S&amp;P 500, USD/IDR, emas.</p></section>
+      <section class="card"><div class="ch"><h3>Berita terkait</h3></div>${nw.length ? `<ul class="mnews">${nw.map((x) => `<li>${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} ↗</a>` : esc(x.title)}</li>`).join('')}</ul>` : '<p class="mu">Belum ada berita pasar yang cocok. Muat ulang berita di Meja.</p>'}</section>
+      <section class="card"><div class="ch"><h3>Tanya Claude</h3></div><p class="mu">Salin ringkasan data ini sebagai prompt, lalu tempel di Claude.</p><div class="row"><button class="btn pri" data-act="pasar.prompt" data-id="${esc(id)}"${stt ? '' : ' disabled'}>Salin prompt analisis</button></div></section>
+      <p class="disc">Edukasi, <b>bukan rekomendasi investasi</b>. Data tertunda &amp; tidak resmi (Yahoo Finance).${inst.unv ? ' Simbol ini belum terverifikasi di Yahoo dan bisa kosong.' : ''}</p>`;
+    if (bars) { const host = $('#ps-ch', root); if (host) U.priceChart(host, inst.label, { bars, k: 'd', height: 300, n: rng, ma: true, bb: false, sub: 'rsi', fmtPx: f, vol: false, watermark: inst.label }); }
+    if (!bars && X.ok() && !loading && !be) X.loadBars(id);
+  };
+
+  /* ---------- kartu Home ---------- */
+  X.homeCard = () => {
+    if (!L.supported) return '';
+    const ids = X.homeIds(), rows = ids.map((id) => X.get(id)).filter(Boolean).map((inst) => { const q = quote(inst), c = chg(inst, q); return `<tr data-act="pasar.open" data-id="${esc(inst.id)}"><td><b>${esc(inst.label)}</b> <small class="mu">${esc(inst.name)}</small></td><td class="num">${q ? E.instrFmt(inst, q.px) : '–'}</td><td class="num ${tone(c.abs)}">${esc(c.txt)}</td></tr>`; }).join('');
+    return `<section class="card"><div class="ch"><h3>Pasar ringkas</h3><button class="btn sm" data-act="nav" data-to="pasar">Buka PASAR</button></div><div class="tw"><table class="tb tap"><tbody>${rows}</tbody></table></div><p class="fine">IHSG, indeks AS, kurs, emas, Bitcoin — tertunda, Yahoo Finance (tidak resmi). Jam WIB${X.okAt ? ` · ${E.hm(X.okAt + WIB)} WIB` : ''}.</p></section>`;
+  };
+
+  U.MOD('pasar', { name: 'PASAR', color: COLOR, render(root) { const sub = U.sub(); if (sub) detail(root, decodeURIComponent(sub)); else list(root); } });
+
+  /* ---------- aksi ---------- */
+  U.act('pasar.open', (el) => { window.scrollTo(0, 0); U.go('pasar/' + encodeURIComponent(el.dataset.id)); });
+  U.act('pasar.grp', (el) => { U.ui.psGrp = el.dataset.g; U.rerender(); });
+  U.act('pasar.range', (el) => { U.ui.psRange = +el.dataset.n; U.rerender(); });
+  U.act('pasar.refresh', async () => { if (!X.ok()) { U.toast(X.legacy() ? 'Perantara data versi lama — pasang ulang api/index.js.' : 'Data otomatis tidak tersedia.', 'warn'); return; } U.toast('Menyegarkan harga…', 'info', 1500); const ok = await X.refresh(null, true); const id = U.sub(); if (id) { const i = X.get(decodeURIComponent(id)); if (i) { delete (X.barErr || {})[i.id]; await X.loadBars(i.id, true); } } U.toast(ok ? 'Harga diperbarui ' + E.hm(U.wib()) + ' WIB' : 'Gagal: ' + X.failText({ code: X.err }), ok ? 'ok' : 'warn', 4000); U.rerender(); });
+  U.act('pasar.retry', () => { const id = decodeURIComponent(U.sub() || ''); if (X.barErr) delete X.barErr[id]; X.loadBars(id, true); U.rerender(); });
+  U.act('pasar.corr', (el) => { X.loadCorr(el.dataset.id); U.rerender(); });
+  U.act('pasar.prompt', (el) => {
+    const inst = X.get(el.dataset.id), bars = inst && X.barsOf(inst.id); if (!inst || !bars) return;
+    const stt = E.instrStats(bars, inst), A = E.analyzeInstr(bars, inst, 'd'), q = quote(inst), co = X.corr[inst.id];
+    U.copy(E.instrPrompt(inst, stt, A, { asOf: q ? dmw(q.t || q.bt || 0) : `${E.ymd(stt.t)} (penutupan)`, corr: co && co.rows ? co.rows : [], news: newsFor(inst).map((x) => x.title) }), 'Prompt tersalin — tempel di Claude');
+  });
+  U.act('pasar.del', async (el) => { if (!(await U.confirm('Hapus simbol ini dari PASAR?', 'Hapus'))) return; S.pref.custom = customs().filter((c) => c.id !== el.dataset.id); delete X.Q[el.dataset.id]; delete X.B[el.dataset.id]; U.save(); U.go('pasar'); });
+  U.act('pasar.add', () => {
+    if (!X.ok()) { U.toast('Butuh perantara data v4+ yang aktif.', 'warn'); return; }
+    if (customs().length >= 12) { U.toast('Maksimal 12 simbol buatan sendiri.', 'warn'); return; }
+    const body = '<p class="mu">Ketik simbol Yahoo Finance, mis. <code>AAPL</code>, <code>BBCA.JK</code>, <code>TLKM.JK</code>, <code>^HSCE</code>, <code>PL=F</code>. Akan dicek dulu ke sumber data.</p><input id="ps-sym" class="in" maxlength="16" autocapitalize="characters" autocomplete="off" placeholder="Simbol Yahoo"><p id="ps-msg" class="mu"></p>';
+    U.modal({ title: 'Tambah simbol', body, actions: [{ label: 'Batal' }, { label: 'Tambah', primary: true, onClick: (ctl, bt) => {
+      const sym = String($('#ps-sym', ctl.body).value || '').trim().toUpperCase(), msg = $('#ps-msg', ctl.body);
+      if (!E.YSYM_RX.test(sym)) { msg.textContent = 'Simbol tidak valid (huruf/angka, boleh ^ = . -, maks. 16).'; return false; }
+      if (X.all().some((x) => x.y === sym)) { msg.textContent = 'Simbol itu sudah ada.'; return false; }
+      bt.disabled = true; msg.textContent = 'Memeriksa…';
+      const id = E.mkAlias(sym, X.all().map((x) => x.id)), tmp = { id, y: sym, label: sym, name: sym, grp: 'cus', dec: 2, ppy: 252, kw: '', ccy: '' };
+      S.pref.custom = customs().concat([{ id, y: sym, name: sym }]);
+      X.fetchQuotes([id]).then(() => { const q = X.Q[id]; if (!q || !isNum(q.px)) throw new Error('kosong'); S.pref.custom = customs().map((c) => (c.id === id ? { id, y: sym, name: q.nm || sym, ccy: q.ccy || '', dec: q.px < 10 ? 4 : 2 } : c)); U.save(); X.persist(); ctl.close(); U.toast(`${sym} ditambahkan`, 'ok'); U.rerender(); })
+        .catch((e) => { S.pref.custom = customs().filter((c) => c.id !== id); delete X.Q[id]; bt.disabled = false; msg.textContent = 'Gagal: ' + (e && e.code ? X.failText(e) : 'simbol tidak ditemukan / tanpa data.'); });
+      return false;
+    } }] });
   });
 })(UI);
 
