@@ -24,7 +24,7 @@
  *
  * Catatan jujur: Yahoo Finance tidak resmi (tanpa jaminan), data BEI di sana tertunda. Tidak ada kunci/rahasia.
  */
-const VERSION = 5;
+const VERSION = 6;
 // Situs yang diizinkan memanggil perantara ini, mis. ['https://situs-saya.akun.workers.dev'] (tanpa garis miring di akhir). Kosong = semua.
 const ALLOWED_ORIGINS = [];
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
@@ -74,6 +74,41 @@ async function yahooChart(sym, interval, range) {
     if (!r.ok) { err = 'http_' + r.status; continue; }
     const j = await safeJson(r); if (!j) { err = 'format'; continue; }
     const p = parseChart(j); if (p.err === 'upstream') { err = 'upstream'; continue; }
+    return p;
+  }
+  return { err };
+}
+
+/* ---------- laporan keuangan tahunan (Yahoo fundamentals-timeseries) ---------- */
+const FUND_MAP = { TotalRevenue: 'rev', CostOfRevenue: 'cogs', GrossProfit: 'gp', OperatingIncome: 'ebit', EBIT: 'ebit2', InterestExpense: 'int', NetIncomeCommonStockholders: 'ni', ReconciledDepreciation: 'dep', SellingGeneralAndAdministration: 'sga', CurrentAssets: 'ca', CashAndCashEquivalents: 'cash', AccountsReceivable: 'rec', NetPPE: 'ppe', TotalAssets: 'ta', CurrentLiabilities: 'cl', TotalDebt: 'debt', LongTermDebt: 'ltd', TotalLiabilitiesNetMinorityInterest: 'tl', StockholdersEquity: 'eq', CommonStockEquity: 'eq2', RetainedEarnings: 're', OperatingCashFlow: 'ocf', CapitalExpenditure: 'capex', CashDividendsPaid: 'div', OrdinarySharesNumber: 'shares' };
+function parseFund(j) {
+  const res = j && j.timeseries && j.timeseries.result; if (!Array.isArray(res)) return { err: 'format' };
+  const by = {}; let ccy = '';
+  for (const r of res) {
+    const ty = r && r.meta && Array.isArray(r.meta.type) ? String(r.meta.type[0] || '') : ''; if (!ty.startsWith('annual')) continue;
+    const f = FUND_MAP[ty.slice(6)], arr = r[ty]; if (!f || !Array.isArray(arr)) continue;
+    for (const it of arr) {
+      const v = it && it.reportedValue && num(it.reportedValue.raw), d = it && String(it.asOfDate || ''); if (v == null || !/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+      if (it.currencyCode) ccy = String(it.currencyCode);
+      const row = by[d] || (by[d] = { d, y: +d.slice(0, 4) }); row[f] = v;
+    }
+  }
+  const years = Object.values(by).sort((a, b) => a.d.localeCompare(b.d)).map((r) => { if (r.ebit == null && r.ebit2 != null) r.ebit = r.ebit2; if (r.eq == null && r.eq2 != null) r.eq = r.eq2; delete r.ebit2; delete r.eq2; if (r.capex != null) r.capex = Math.abs(r.capex); if (r.div != null) r.div = Math.abs(r.div); if (r.cogs != null) r.cogs = Math.abs(r.cogs); if (r.int != null) r.int = Math.abs(r.int); return r; }).filter((r) => Object.keys(r).length > 3);
+  return years.length ? { years, ccy } : { err: 'no_data' };
+}
+async function yahooFund(sym) {
+  let err = 'network'; const now = Math.floor(Date.now() / 1000), types = Object.keys(FUND_MAP).map((k) => 'annual' + k).join(',');
+  for (const host of YHOSTS) {
+    const url = `https://${host}/ws/fundamentals-timeseries/v1/finance/timeseries/${encodeURIComponent(sym)}?symbol=${encodeURIComponent(sym)}&type=${types}&period1=${now - 7 * 366 * 86400}&period2=${now + 86400}&merge=false&padTimeSeries=false`;
+    let r;
+    try { r = await fetchT(url, { headers: { 'user-agent': UA, accept: 'application/json,text/plain,*/*', 'accept-language': 'en-US,en;q=0.9' } }, TIMEOUT); }
+    catch (e) { err = e && e.name === 'AbortError' ? 'timeout' : 'network'; continue; }
+    if (r.status === 404) return { err: 'not_found' };
+    if (r.status === 429) { err = 'rate_limited'; continue; }
+    if (r.status === 401 || r.status === 403) { err = 'ditolak_' + r.status; continue; }
+    if (!r.ok) { err = 'http_' + r.status; continue; }
+    const j = await safeJson(r); if (!j) { err = 'format'; continue; }
+    const p = parseFund(j); if (p.err === 'format') { err = 'format'; continue; }
     return p;
   }
   return { err };
@@ -267,6 +302,14 @@ async function handle(route, request, url, ctx) {
       return { res: json({ ok: true, v: VERSION, t: Date.now(), items }), cacheable: vals.some((x) => x.ok) && !vals.some((x) => x.err === 'rate_limited' || x.err === 'timeout') };
     });
   }
+  if (route === 'fund') { // laporan keuangan tahunan satu emiten (angka penuh, mata uang asli), cache 6 jam
+    const k = codesOf(url, 1); if (k.error) return k.error;
+    const c = k.codes[0], sym = k.raw ? c : symOf(c);
+    return withCache(url, ctx, 21600, async () => {
+      const p = await yahooFund(sym);
+      return p.err ? { res: json({ ok: false, err: p.err, code: c }), cacheable: false } : { res: json({ ok: true, v: VERSION, t: Date.now(), code: c, sym, ccy: p.ccy, years: p.years }), cacheable: true };
+    });
+  }
   if (route === 'news') {
     const clean = (k, max) => (url.searchParams.get(k) || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
     const q = clean('q', 161), y = clean('y', 60), src = clean('src', 10) || 'auto', n = Math.min(30, Math.max(1, parseInt(url.searchParams.get('n') || '15', 10) || 15));
@@ -326,7 +369,7 @@ const WORKER = {
       if (!same && !list.includes(origin)) return json({ ok: false, err: 'forbidden', why: origin ? 'asal_tidak_diizinkan' : 'tanpa_asal', origin: origin.slice(0, 120) }, 403, { vary: 'origin' });
     }
     try {
-      if (route === '') return json({ ok: true, v: VERSION, service: 'Meja Trading BEI - perantara data', routes: ['ping', 'health', 'daily', 'intraday', 'quotes', 'news', 'raw'], terbatas: restricted });
+      if (route === '') return json({ ok: true, v: VERSION, service: 'Meja Trading BEI - perantara data', routes: ['ping', 'health', 'daily', 'intraday', 'quotes', 'fund', 'news', 'raw'], terbatas: restricted });
       const res = await handle(route, request, url, ctx || { waitUntil() {} });
       if (restricted && origin && list.includes(origin)) { const r2 = new Response(res.body, res); r2.headers.set('access-control-allow-origin', origin); r2.headers.append('vary', 'origin'); return r2; }
       return res;
@@ -336,7 +379,7 @@ const WORKER = {
 };
 
 /* ===== Adapter Vercel (Node.js Function): memetakan (req, res) Node ke handler Worker di atas ===== */
-const CACHE_S = { daily: (u) => (u.searchParams.get('range') === '5d' ? 30 : 600), quotes: () => 45, intraday: () => 60, news: () => 120, raw: () => 300 };
+const CACHE_S = { daily: (u) => (u.searchParams.get('range') === '5d' ? 30 : 600), quotes: () => 45, fund: () => 21600, intraday: () => 60, news: () => 120, raw: () => 300 };
 export default async function handler(req, res) {
   try {
     const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim(), host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();

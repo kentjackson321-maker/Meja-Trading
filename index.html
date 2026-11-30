@@ -5029,6 +5029,7 @@ const UI = (function () {
         console.error(err);
         body = `<div class="note"><b>Terjadi galat saat menyusun tab ini.</b> ${esc((err && err.message) || String(err))}<br>Coba pindah tab atau muat ulang halaman; data Anda tidak berubah.</div>`;
       }
+      if (U.fundAutoKick) U.fundAutoKick(code);
       root.innerHTML = `${U.head('analyst')}<div class="pad">${U.tickerBar()}${U.simBanner(code)}
         ${U.bars(code) ? '' : `<div class="banner"><b>Belum ada data harga ${esc(code)}.</b> Aspek teknikal, likuiditas, risiko, dan valuasi relatif tidak dapat dihitung. <button class="btn sm" data-act="tk.load">Muat data</button></div>`}
         <div class="tabs" role="tablist" aria-label="Bagian analisis">${TABS.map(([k, l]) => `<button class="tab${k === tab ? ' on' : ''}" role="tab" aria-selected="${k === tab}" data-act="an.tab" data-k="${k}">${esc(l)}</button>`).join('')}</div>
@@ -5328,6 +5329,7 @@ const UI = (function () {
     const head = `<section class="card"><div class="ch"><h3>Laporan keuangan ${esc(code)}</h3><span>${has ? chip(fu.n + ' tahun', fu.n >= 3 ? 'ok' : 'warn') : chip('belum diisi', 'bad')}${F0 && F0.at ? chip('disimpan ' + D(F0.at)) : ''}</span></div>
         <div class="row"><label class="fld">Sektor<select class="in" data-chg="fd.sector">${opt(secs.map((s) => [s, s]), sector)}</select></label><label class="fld">Satuan angka<select class="in" data-chg="fd.unit">${opt(UNITS, us.unit)}</select></label><label class="fld">Satuan saham beredar<select class="in" data-chg="fd.su">${opt(SUS, us.su)}</select></label></div>
         <p class="mu">Satuan hanya cara membaca angka yang Anda masukkan; ubah bila salah pilih. ${sector === 'Bank' ? 'Sektor Bank memakai residual income + DDM (bukan DCF).' : ''}</p>
+        ${autoNote(code, has)}
         ${has ? `<div class="row c"><span class="mu">Ubah tahun:</span>${yearChips} ${btn('+ Tahun', 'fd.edit', '')}</div>` : ''}
       </section>`;
     const body = has ? `<section class="card"><div class="ch"><h3>Ringkasan 6 tahun terakhir</h3><span class="mu">Rp ${esc(unitName(us.unit))}</span></div>${fdTable(fu)}<p class="mu">Rasio dihitung dari angka yang Anda masukkan; ROIC memakai pajak 22% (perkiraan). "–" = pos pembentuknya belum diisi.</p></section>${forensic(ctx)}` : '';
@@ -5353,6 +5355,48 @@ const UI = (function () {
     const us = unitState(code), F0 = S.fund[code] || (S.fund[code] = { years: [], unit: us.unit, su: us.su, sector: U.sectorOf(code) });
     for (const ny of years) { const cur = F0.years.find((x) => x.y === ny.y); if (cur) Object.assign(cur, ny); else F0.years.push(ny); }
     F0.years.sort((a, b) => a.y - b.y); if (F0.years.length > 10) F0.years = F0.years.slice(-10); F0.at = U.wib(); F0.src = src; delete F0.ex; return F0;
+  };
+  /* ---------- laporan keuangan OTOMATIS (Yahoo via perantara v6+; angka manual TIDAK pernah ditimpa) ---------- */
+  const AUTO = {};
+  const autoReady = () => { const L = U.live; return !!(L && L.supported && L.on() && L.st.avail === 'yes' && L.st.ver >= 6); };
+  U.fundAuto = async (code) => {
+    if (!autoReady()) return { err: 'butuh_v6' }; if (AUTO[code] === 'busy') return { err: 'busy' };
+    AUTO[code] = 'busy'; U.rerender();
+    try {
+      const r = await U.live.i.api('fund?s=' + encodeURIComponent(code), 25000);
+      if (!r.ok || !r.j || r.j.ok !== true) { const e = (r.j && r.j.err) || 'http_' + r.status; AUTO[code] = 'err:' + e; return { err: e }; }
+      if (r.j.ccy && r.j.ccy !== 'IDR') { AUTO[code] = 'err:mata_uang_' + r.j.ccy; return { err: 'mata_uang_' + r.j.ccy }; }
+      const us = unitState(code), F0 = S.fund[code] || (S.fund[code] = { years: [], unit: us.unit, su: us.su, sector: U.sectorOf(code) });
+      const unit = F0.unit || us.unit || 1e9, su = F0.su || us.su || 1e6; F0.auto = F0.auto || {};
+      let added = 0, years = 0;
+      for (const row of r.j.years) {
+        let cur = F0.years.find((x) => x.y === row.y); if (!cur) { cur = { y: row.y }; F0.years.push(cur); }
+        const ak = F0.auto[row.y] || (F0.auto[row.y] = []); let any = false;
+        for (const [k] of FIELDS) {
+          const v = row[k]; if (typeof v !== 'number' || !isFinite(v)) continue;
+          if (isNum(cur[k]) && !ak.includes(k)) continue;           // sudah diisi manual → jangan timpa
+          cur[k] = +(v / (k === 'shares' ? su : unit)).toPrecision(10); if (!ak.includes(k)) ak.push(k); added++; any = true;
+        }
+        if (any) years++;
+      }
+      F0.years = F0.years.filter((y) => Object.keys(y).length > 1).sort((a, b) => a.y - b.y); if (F0.years.length > 10) F0.years = F0.years.slice(-10);
+      if (added) { delete F0.ex; F0.at = U.wib(); F0.src = F0.src && F0.src !== 'yahoo' ? F0.src : 'yahoo'; F0.autoAt = U.wib(); U.save(); }
+      AUTO[code] = added ? 'ok' : 'err:kosong'; return { added, years };
+    } catch (e) { AUTO[code] = 'err:' + ((e && e.code) || 'jaringan'); return { err: 'jaringan' }; }
+    finally { U.rerender(); }
+  };
+  U.fundAutoKick = (code) => { if (code && autoReady() && !AUTO[code] && !(S.fund[code] && S.fund[code].years && S.fund[code].years.length)) setTimeout(() => U.fundAuto(code), 50); };
+  U.act('fd.auto', async () => {
+    const code = S.active; if (!autoReady()) { U.toast(U.live && U.live.st.ver && U.live.st.ver < 6 ? 'Perantara data masih versi lama — pasang ulang api/index.js (v6).' : 'Data otomatis belum aktif.', 'warn', 5000); return; }
+    const r = await U.fundAuto(code);
+    U.toast(r.err ? 'Gagal mengambil laporan keuangan: ' + r.err : r.added ? `${r.years} tahun · ${r.added} pos terisi otomatis (Yahoo). Cek dengan laporan resmi.` : 'Yahoo tidak punya laporan keuangan untuk kode ini.', r.err || !r.added ? 'warn' : 'ok', 6000);
+  });
+  const autoNote = (code, has) => {
+    const st = AUTO[code], F0 = S.fund[code];
+    if (!autoReady()) return '';
+    if (!has && !st) setTimeout(() => U.fundAuto(code), 0);
+    const msg = st === 'busy' ? 'Mengambil laporan keuangan dari Yahoo…' : st && st.startsWith('err:') ? 'Pengambilan otomatis gagal (' + st.slice(4) + ').' : F0 && F0.autoAt ? 'Terisi otomatis dari Yahoo ' + D(F0.autoAt) + ' — tidak resmi, cek dengan laporan keuangan resmi. Pos yang Anda isi sendiri tidak ditimpa.' : '';
+    return `<div class="row c"><button class="btn sm" data-act="fd.auto"${st === 'busy' ? ' disabled' : ''}>Ambil otomatis (Yahoo)</button><span class="mu">${esc(msg)}</span></div>`;
   };
   U.act('fd.example', () => { U.ui.fdTxt = FEX; U.rerender(); U.toast('Contoh format diisi (angka karangan). Ganti dengan angka laporan keuangan resmi sebelum menyimpan.', 'info', 5000); });
   U.act('fd.import', () => {
