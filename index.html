@@ -6227,6 +6227,17 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
 
   /* ---------- Tes koneksi: baris per mesin & per feed ---------- */
   L.diagNews = async (h, add) => {
+    if ((st.ver || 0) >= 2) { // uji eksperimen: ringkasan saham BEI (kolom beli/jual asing). Hanya diagnostik, data tidak dipakai.
+      const t0 = Date.now(); let d = new Date(U.wib()); d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - 1)); while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d = new Date(d.getTime() - 86400000);
+      const ds = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+      try {
+        const r = await I.rawCall('raw?url=' + encodeURIComponent(`https://www.idx.co.id/primary/TradingSummary/GetStockSummary?length=9999&start=0&date=${ds}`), 20000), ms = Date.now() - t0;
+        if (!r.ok) add('BEI — foreign flow (eksperimen)', false, `ditolak/gagal: ${I.errText(r.j && r.j.err)} [HTTP ${r.status}] (${ms} ms)`);
+        else { let txt = ''; try { txt = new TextDecoder().decode(r.buf); } catch (e) { /* abaikan */ } let j = null; try { j = JSON.parse(txt); } catch (e) { /* bukan JSON */ }
+          const rows = j && Array.isArray(j.data) ? j.data : null;
+          add('BEI — foreign flow (eksperimen)', !!(rows && rows.length), rows && rows.length ? `${ms} ms · ${rows.length} saham · kolom asing: ${rows[0] && (('ForeignBuy' in rows[0]) || ('ForeignSell' in rows[0])) ? 'ada' : 'tidak ada'}` : `bukan data JSON (kemungkinan halaman anti-bot): ${txt.slice(0, 60).replace(/\s+/g, ' ')}`); }
+      } catch (e) { add('BEI — foreign flow (eksperimen)', false, 'tidak terjangkau (' + (Date.now() - t0) + ' ms)'); }
+    }
     const bn = h.news;
     if (bn && typeof bn === 'object') {
       for (const [id, name] of ENG) { const c = bn[id] || {}; add(name, !!c.ok, c.ok ? `${c.ms} ms · ${c.n} judul` : `${srcErr(id, c.err)}${c.status ? ' [HTTP ' + c.status + ']' : ''} (${c.ms || 0} ms)`); }
