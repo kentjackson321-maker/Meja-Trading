@@ -358,6 +358,38 @@ ul.pl li.up{color:var(--up)}ul.pl li.down{color:var(--down)}ul.pl li.warn{color:
 .mvr .num{font-family:var(--f-mono)}
 .tb.pf th,.tb.pf td{padding:7px 3px;text-align:center;font-size:12px}
 
+/* ---------- SAHAM REKOMENDASI (beranda baru) ---------- */
+.rkhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin:2px 0 12px}
+.rkhead .ttl{margin:2px 0 4px;font:800 28px/1.1 var(--f-head);letter-spacing:-.01em}.rkhead p{margin:0;font-size:13.5px;line-height:1.45;max-width:46ch}
+.rkhead .mk{flex:none;font:700 11px var(--f-mono);padding:5px 9px;border-radius:999px;background:var(--surface2);white-space:nowrap}
+.rkhead .mk.open{color:var(--up)}.rkhead .mk.pre,.rkhead .mk.break{color:var(--warn)}
+.navbar .nb.on{background:var(--surface2);color:var(--text)}
+.addrow{display:grid;grid-template-columns:1fr;gap:8px}@media(min-width:640px){.addrow{grid-template-columns:1.2fr 1fr auto}}
+.addrow .btn{min-height:44px;font-size:15px}.addrow .in{min-height:44px;font-size:16px}
+.rklist{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}@media(min-width:760px){.rklist{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rk{display:flex;flex-direction:column;gap:5px;text-align:left;padding:13px 14px;border:1px solid var(--line);border-left:5px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);cursor:pointer;font:inherit;min-width:0}
+.rk.up{border-left-color:var(--up)}.rk.down{border-left-color:var(--down)}.rk.warn{border-left-color:var(--warn)}.rk.info{border-left-color:var(--info)}
+.rk:hover{background:var(--surface2)}
+.rk1{display:flex;align-items:center;gap:8px;min-width:0}.rkc{font:800 18px var(--f-head)}.rkn{flex:1;min-width:0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vp{flex:none;padding:3px 10px;border-radius:999px;font:800 11px var(--f-head);letter-spacing:.04em;background:var(--surface2);color:var(--muted)}
+.vp.up{background:var(--up-soft);color:var(--up)}.vp.down{background:var(--down-soft);color:var(--down)}.vp.warn{background:var(--warn-soft);color:var(--warn)}.vp.info{background:var(--info-soft);color:var(--info)}
+.rk2{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.rkp{font:700 20px var(--f-mono)}.rks{font-size:12px;color:var(--muted)}
+.rk3{font-size:13px;line-height:1.4}.rk4{font:600 12px var(--f-mono);color:var(--text);background:var(--surface2);padding:6px 8px;border-radius:8px;overflow-wrap:anywhere}.rk5{font-size:11px;color:var(--muted)}
+.tools2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}@media(min-width:640px){.tools2{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tool{display:flex;flex-direction:column;gap:2px;text-align:left;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);cursor:pointer;font:inherit;min-height:56px}
+.tool b{font-size:14px}.tool small{font-size:11.5px;color:var(--muted)}.tool:hover{background:var(--surface2)}
+.cl{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}.cl li{display:flex;gap:8px;font-size:13.5px;line-height:1.4}.cl li span{flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:12px}
+.cl li.ok span{background:var(--up-soft);color:var(--up)}.cl li.no span{background:var(--down-soft);color:var(--down)}
+.lnk{border:0;background:none;color:var(--info);font:inherit;text-decoration:underline;padding:0;cursor:pointer}
+.fl{display:block;margin:0 0 10px;font-size:12.5px;color:var(--muted)}.fl .in{margin-top:4px;color:var(--text)}
+.row.wrap{flex-wrap:wrap;gap:8px}
+.verdict>div>b{display:block;margin-bottom:4px}.verdict .vt{display:block}
+.rkhead{flex-direction:column;align-items:flex-start}.rkhead .mk{align-self:flex-start}
+#bnav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:center;gap:2px;padding:6px max(8px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left));background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(10,5,50,.12)}
+#bnav button{flex:1 1 0;max-width:120px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border:0;border-radius:10px;background:none;color:var(--muted);font:600 11px var(--f-body);cursor:pointer;min-height:48px}
+#bnav button svg{width:20px;height:20px}#bnav button.on{color:var(--accent);background:var(--surface2)}
+body.hasbn{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+
 </style>
 </head><body>
 <header class="hdr"><div class="hdr-in">
@@ -3549,7 +3581,7 @@ const UI = (function () {
     v: 1,
     set: { capital: 100e6, cash: 100e6, riskPct: 1, feeBuy: 0.15, feeSell: 0.25, slip: 1, minRR: 2, minLiq: 1e9, maxPosPct: 25, maxSectorPct: 40, maxDayLossPct: 3, maxLossStreak: 3, sound: true, theme: 'auto', sched: {}, hol: {}, rf: 6 },
     watch: ['BBCA', 'BBRI', 'BMRI', 'TLKM', 'ASII', 'ADRO', 'GOTO', 'UNVR'], active: 'BBCA', series: {}, pf: [], paper: { cash: null, pos: [], log: [], queue: [] },
-    alerts: [], alog: [], news: {}, brk: {}, flow: {}, fund: {}, man: {}, notes: {}, ins: [], us: [], pref: {}
+    alerts: [], alog: [], rec: {}, news: {}, brk: {}, flow: {}, fund: {}, man: {}, notes: {}, ins: [], us: [], pref: {}
   });
   const S = DEF(); U.S = S;
   U.sched = () => S.set.sched; U.hol = () => S.set.hol;
@@ -4136,6 +4168,7 @@ const UI = (function () {
   MOD('home', {
     name: 'MEJA',
     render(root) {
+      if (U.rekomHome) return U.rekomHome(root);
       const w = U.wib(), m = U.market(), q = S.paper.queue.length, code = S.active;
       const tiles = U.META.map((t) => { let st = ''; try { st = status[t.id](); } catch (e) { st = ''; } return `<button class="tile" style="--c:${t.color}" data-act="nav" data-to="${t.id}"><span class="ti">${U.ico(t.id)}</span><b>${esc(t.name)}</b><small>${esc(st)}</small></button>`; }).join('') + '<div class="tile stk" role="img" aria-label="11 skill"><b>11</b></div>';
       const wl = S.watch.slice(0, 12).map((c) => { const b = U.bars(c); if (!b || b.length < 2) return ''; const L = b[b.length - 1], ch = (L.c / b[b.length - 2].c - 1) * 100, A = E.analyze(b, { k: 'd' }); return `<tr data-act="home.pick" data-c="${c}"><td><b>${c}</b> ${U.srcLabel(c) === 'SIMULASI' ? '<span class="chip sim">SIM</span>' : ''}</td><td class="num">${F.px(L.c)}</td><td class="num ${F.tone(ch)}">${F.pct(ch, 2)}</td><td>${U.spark(b.slice(-40).map((x) => x.c))}</td><td class="num">${A.insufficient ? '–' : A.score}</td></tr>`; }).join('');
@@ -5358,10 +5391,11 @@ const UI = (function () {
   };
   /* ---------- laporan keuangan OTOMATIS (Yahoo via perantara v6+; angka manual TIDAK pernah ditimpa) ---------- */
   const AUTO = {};
+  const soft = () => { try { const rt = U.route().split('/')[0], ae = document.activeElement; if (['analyst', 'home', 'rekom'].includes(rt) && !document.querySelector('.modal') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) U.rerender(); else if (U.live) U.live.st.dirty = true; } catch (e) { /* abaikan */ } };
   const autoReady = () => { const L = U.live; return !!(L && L.supported && L.on() && L.st.avail === 'yes' && L.st.ver >= 6); };
   U.fundAuto = async (code) => {
     if (!autoReady()) return { err: 'butuh_v6' }; if (AUTO[code] === 'busy') return { err: 'busy' };
-    AUTO[code] = 'busy'; U.rerender();
+    AUTO[code] = 'busy'; soft();
     try {
       const r = await U.live.i.api('fund?s=' + encodeURIComponent(code), 25000);
       if (!r.ok || !r.j || r.j.ok !== true) { const e = (r.j && r.j.err) || 'http_' + r.status; AUTO[code] = 'err:' + e; return { err: e }; }
@@ -5383,7 +5417,7 @@ const UI = (function () {
       if (added) { delete F0.ex; F0.at = U.wib(); F0.src = F0.src && F0.src !== 'yahoo' ? F0.src : 'yahoo'; F0.autoAt = U.wib(); U.save(); }
       AUTO[code] = added ? 'ok' : 'err:kosong'; return { added, years };
     } catch (e) { AUTO[code] = 'err:' + ((e && e.code) || 'jaringan'); return { err: 'jaringan' }; }
-    finally { U.rerender(); }
+    finally { soft(); }
   };
   U.fundAutoKick = (code) => { if (code && autoReady() && !AUTO[code] && !(S.fund[code] && S.fund[code].years && S.fund[code].years.length)) setTimeout(() => U.fundAuto(code), 50); };
   U.act('fd.auto', async () => {
@@ -6525,6 +6559,181 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
       return false;
     } }] });
   });
+})(UI);
+
+/* ===== mods8.js ===== */
+/* MEJA TRADING — SAHAM REKOMENDASI: beranda baru. Tempel kode saham dari siapa pun yang merekomendasikan →
+   tiap saham dapat verdict sederhana, rencana beli (zona/stop/target), dan catatan performa sejak direkomendasikan.
+   Memakai mesin yang sama dengan ANALYST & ENTRY (U.ctxFor, E.aspectScores, E.entryPlan). Edukasi, bukan rekomendasi investasi. */
+(function (U) {
+  const { E, S, $, esc } = U, F = U.fmt, isNum = E.isNum, CODE_OK = /^[A-Z0-9]{2,6}$/, COLOR = '#2F6FEB';
+  const REC = () => (S.rec && typeof S.rec === 'object' ? S.rec : (S.rec = {}));
+  const px = (x) => (isNum(x) ? F.px(x) : '–'), pct = (x, d = 1) => (isNum(x) ? F.pct(x, d) : '–'), tn = (x) => (!isNum(x) || x === 0 ? 'flat' : x > 0 ? 'up' : 'down');
+
+  /* ---------- verdict ---------- */
+  const VD = {
+    sim: { k: 'sim', t: 'DATA SIMULASI', tone: 'flat', s: 'Belum ada data harga asli untuk saham ini.' },
+    none: { k: 'none', t: 'BELUM ADA DATA', tone: 'flat', s: 'Harga belum berhasil diambil. Coba lagi beberapa saat atau muat CSV.' },
+    thin: { k: 'thin', t: 'DATA KURANG', tone: 'flat', s: 'Belum cukup data untuk menilai.' },
+    buy: { k: 'buy', t: 'LAYAK DICICIL', tone: 'up' }, tech: { k: 'buy', t: 'TEKNIKAL BAGUS', tone: 'up' }, wait: { k: 'wait', t: 'TUNGGU HARGA', tone: 'warn' }, late: { k: 'late', t: 'JANGAN DIKEJAR', tone: 'warn' },
+    watch: { k: 'watch', t: 'PANTAU', tone: 'info' }, avoid: { k: 'avoid', t: 'HINDARI', tone: 'down' }
+  };
+  const evalCode = (code) => {
+    const bars = U.bars(code), r = { code, name: E.nameOf(code) || '', sector: U.sectorOf(code), srcL: U.srcLabel(code), bars, price: U.price(code), chg: NaN, why: [], risks: [], miss: [] };
+    if (!bars || bars.length < 5) { r.v = VD.none; return r; }
+    const n = bars.length; r.chg = (bars[n - 1].c / bars[n - 2].c - 1) * 100;
+    if (U.srcOf(code) === 'demo') { r.v = VD.sim; return r; }
+    try { r.ctx = U.ctxFor(code); r.scores = E.aspectScores(r.ctx); r.sc = E.scoreAspects(r.scores, 'swing', r.ctx.sector); } catch (e) { r.err = e; }
+    try { if (n >= 60) { r.plan = E.entryPlan(bars, 'swing', { minRR: S.set.minRR, minLiq: S.set.minLiq, feeBuy: S.set.feeBuy, feeSell: S.set.feeSell }); r.best = r.plan.best || null; } } catch (e) { /* abaikan */ }
+    const sc = r.sc, tot = sc ? sc.total : NaN, cov = sc ? sc.coverage : 0, cat = sc && sc.category && sc.category.name, b = r.best;
+    if (sc) { r.why = sc.pros.slice(); r.risks = sc.cons.slice(); r.miss = sc.missing.slice(); }
+    if (!isNum(tot)) { r.v = Object.assign({}, VD.thin); return r; }
+    const tech = r.scores ? r.scores.TECH : NaN;
+    let v;
+    if (/Avoid|Overvalued/.test(cat || '') || tot < 45) v = Object.assign({}, VD.avoid, { s: cat ? sc.category.note : 'Skor keseluruhan rendah — bukti belum mendukung.' });
+    else if (b && b.status === 'in' && tot >= 60 && !(isNum(tech) && tech < 45)) v = cov >= 60 ? Object.assign({}, VD.buy, { s: 'Skor bagus dan harga ada di zona beli. Beli bertahap, patuhi stop.' }) : Object.assign({}, VD.tech, { s: 'Harga di zona beli dan teknikal mendukung, tapi data fundamental/asing belum lengkap. Kalau tertarik, porsi kecil saja.' });
+    else if (b && b.status === 'late') v = Object.assign({}, VD.late, { s: 'Harga sudah lari dari zona beli. Tunggu koreksi/retest, jangan mengejar.' });
+    else if (b && b.status === 'wait' && tot >= 55) v = Object.assign({}, VD.wait, { s: b.statusText || 'Skor cukup baik; tunggu harga masuk zona beli.' });
+    else if (tot >= 62) v = Object.assign({}, VD.watch, { s: 'Skor bagus, tapi belum ada titik masuk yang rapi. Pantau.' });
+    else v = Object.assign({}, VD.watch, { s: 'Skor menengah — belum cukup kuat untuk dibeli sekarang.' });
+    if (cov < 60 && v.k !== 'buy') v.s += ` Keyakinan ${sc.conf.toLowerCase()} (data baru ${Math.round(cov)}% lengkap).`;
+    r.v = v; return r;
+  };
+
+  /* ---------- catatan rekomendasi ---------- */
+  const fillPx0 = (code, price) => { const rc = REC()[code]; if (rc && !isNum(rc.px0) && isNum(price)) { rc.px0 = price; rc.est = 1; U.save(); } };
+  const since = (code, price) => { const rc = REC()[code]; return rc && isNum(rc.px0) && rc.px0 > 0 && isNum(price) ? (price / rc.px0 - 1) * 100 : NaN; };
+  const dayTxt = (t) => (isNum(t) ? E.fmtDate(t) : '–');
+  const board = (rows) => {
+    const g = {}; for (const r of rows) { const rc = REC()[r.code]; if (!rc || !rc.src) continue; const p = since(r.code, r.price); if (!isNum(p)) continue; (g[rc.src] = g[rc.src] || []).push(p); }
+    return Object.entries(g).map(([s, a]) => ({ src: s, n: a.length, avg: a.reduce((x, y) => x + y, 0) / a.length, win: a.filter((x) => x > 0).length / a.length * 100 })).sort((a, b) => b.avg - a.avg);
+  };
+
+  /* ---------- BERANDA ---------- */
+  const order = { buy: 0, wait: 1, late: 2, watch: 3, thin: 4, none: 5, sim: 5, avoid: 6 };
+  const card = (r) => {
+    const rc = REC()[r.code], sp = since(r.code, r.price), b = r.best, plan = b && b.valid ? `Beli ${px(b.zone[0])}–${px(b.zone[1])} · Stop ${px(b.stop)} · Target ${px(b.targets[0].px)}` : '';
+    return `<button class="rk ${r.v.tone}" data-act="rekom.open" data-c="${esc(r.code)}">
+      <span class="rk1"><b class="rkc">${esc(r.code)}</b><span class="rkn">${esc(r.name || r.sector || '')}</span><span class="vp ${r.v.tone}">${esc(r.v.t)}</span></span>
+      <span class="rk2"><span class="num rkp">${px(r.price)}</span><span class="num ${tn(r.chg)}">${pct(r.chg)}</span>${isNum(sp) ? `<span class="rks">sejak rekomendasi <b class="num ${tn(sp)}">${pct(sp)}</b></span>` : ''}</span>
+      <span class="rk3">${esc(r.v.s || '')}</span>${plan ? `<span class="rk4">${esc(plan)}</span>` : ''}${rc && rc.src ? `<span class="rk5">dari ${esc(rc.src)} · ${dayTxt(rc.at)}</span>` : ''}</button>`;
+  };
+  const toolTiles = [['analyst', 'Analisis lengkap', '13 aspek + skor'], ['entry', 'Rencana beli', 'Zona, stop, target'], ['exit', 'Kapan jual', 'Tahan atau keluar'], ['risk', 'Hitung lot', 'Berapa yang dibeli'], ['scanner', 'Cari saham', 'Pindai sinyal'], ['news', 'Berita', 'Berita & aksi korporasi'], ['broker', 'Broker & asing', 'Isi manual'], ['pasar', 'Pasar', 'IHSG, kurs, emas']];
+  U.rekomHome = (root) => {
+    const rows = S.watch.map(evalCode); rows.forEach((r) => fillPx0(r.code, r.price));
+    if (U.fundAutoKick) S.watch.slice(0, 12).forEach((c, i) => setTimeout(() => { if (U.route().split('/')[0] === 'home') U.fundAutoKick(c); }, 1500 * i));
+    const sel = U.ui.rkF || 'all', cnt = (k) => rows.filter((r) => r.v.k === k).length;
+    const FIL = [['all', 'Semua', rows.length], ['buy', 'Layak', cnt('buy')], ['wait', 'Tunggu', cnt('wait') + cnt('late')], ['watch', 'Pantau', cnt('watch')], ['avoid', 'Hindari', cnt('avoid')]];
+    const shown = rows.filter((r) => sel === 'all' || r.v.k === sel || (sel === 'wait' && r.v.k === 'late')).sort((a, b) => (order[a.v.k] - order[b.v.k]) || ((b.sc ? b.sc.total : 0) - (a.sc ? a.sc.total : 0)));
+    const bd = board(rows), m = U.market(), w = U.wib(), L = U.live;
+    const nSim = rows.filter((r) => r.v.k === 'sim').length, nAuto = S.watch.filter((c) => U.srcOf(c) === 'live').length, nSimW = S.watch.filter((c) => U.srcOf(c) === 'demo').length, nCsv = S.watch.filter((c) => { const x = U.srcOf(c); return x && x !== 'demo' && x !== 'live'; }).length, nReal = nAuto + nCsv;
+    root.innerHTML = `<div class="rkhead"><div><span class="slash">// meja trading</span><h2 class="ttl">Saham Rekomendasi</h2><p class="mu">Tempel kode saham yang direkomendasikan. Meja menilai tiap saham dengan bahasa sederhana: layak dicicil, tunggu, atau hindari.</p></div>
+        <span class="mk ${m.tone}">${esc(m.label)}${m.next ? ` · ${esc(m.next.label)} ${U.countdown(m.next.at - w)}` : ''}</span></div>
+      <section class="card add"><div class="ch"><h3>Tambah rekomendasi</h3></div>
+        <div class="addrow"><input class="in code" data-bind="rkCodes" value="${esc(U.ui.rkCodes || '')}" placeholder="Kode saham, mis. BBCA TLKM ASII" autocapitalize="characters" autocomplete="off" aria-label="Kode saham"><input class="in" data-bind="rkSrc" value="${esc(U.ui.rkSrc || '')}" placeholder="Dari siapa? (opsional)" maxlength="40" aria-label="Sumber rekomendasi"><button class="btn pri" data-act="rekom.add">Tambah</button></div>
+        <p class="fine">Boleh banyak kode sekaligus (pisahkan spasi/koma). Harga saat ini dicatat sebagai harga rekomendasi, supaya terlihat untung/rugi sejak saran itu diberikan.</p></section>
+      <div class="databar ${nReal ? '' : 'sim'}"><div><b>Data harga</b><span>${[nAuto ? `${nAuto} saham OTOMATIS (Yahoo Finance)` : '', nCsv ? `${nCsv} dari CSV/manual` : '', nSimW ? `${nSimW} simulasi (berlabel SIM)` : ''].filter(Boolean).join(' · ') || 'Belum ada data asli'}. ${nAuto ? 'Harga otomatis tertunda ±10–15 menit &amp; tidak resmi.' : 'Harga tidak real-time: dimuat dari CSV atau diketik.'}</span></div><button class="btn sm" data-act="tk.load">Muat data</button></div>
+      ${rows.length ? `<div class="seg" role="tablist">${FIL.map(([k, l, n]) => `<button class="${k === sel ? 'on' : ''}" data-act="rekom.fil" data-k="${k}">${l} <small>${n}</small></button>`).join('')}</div>
+        <div class="rklist">${shown.map(card).join('') || '<p class="mu">Tidak ada saham pada filter ini.</p>'}</div>` : U.empty('Belum ada saham. Tambahkan kode di atas.')}
+      ${nSim ? `<p class="fine">${nSim} saham masih berdata <b>simulasi</b> atau belum terambil; verdict baru muncul setelah harga asli masuk.</p>` : ''}
+      ${bd.length ? `<section class="card"><div class="ch"><h3>Rapor pemberi rekomendasi</h3></div><div class="tw"><table class="tb"><thead><tr><th>Sumber</th><th class="num">Saham</th><th class="num">Rata-rata</th><th class="num">Untung</th></tr></thead><tbody>${bd.map((x) => `<tr><td>${esc(x.src)}</td><td class="num">${x.n}</td><td class="num ${tn(x.avg)}">${pct(x.avg)}</td><td class="num">${Math.round(x.win)}%</td></tr>`).join('')}</tbody></table></div><p class="fine">Hasil sejak harga rekomendasi dicatat; sampel kecil belum bisa dipakai menyimpulkan kualitas sumber.</p></section>` : ''}
+      <section class="card"><div class="ch"><h3>Alat bantu</h3></div><div class="tools2">${toolTiles.map(([id, n, d]) => `<button class="tool" data-act="nav" data-to="${id}"><b>${esc(n)}</b><small>${esc(d)}</small></button>`).join('')}</div></section>
+      ${U.instr ? U.instr.homeCard() : ''}${L ? L.homeCard() + L.marketCard() : ''}
+      <p class="disc">Alat bantu riset &amp; edukasi — <b>bukan rekomendasi investasi</b>. Verdict dihitung otomatis dari data yang tersedia dan bisa salah. Harga otomatis tertunda ±10–15 menit (Yahoo Finance, tidak resmi). Keputusan &amp; risiko ada pada Anda. <a href="tentang.html" target="_blank" rel="noopener">Tentang &amp; privasi</a></p>`;
+  };
+  U.act('rekom.fil', (el) => { U.ui.rkF = el.dataset.k; U.rerender(); });
+  U.act('rekom.open', (el) => { S.active = el.dataset.c; U.save(); U.go('rekom/' + el.dataset.c); window.scrollTo(0, 0); });
+  U.act('rekom.add', () => {
+    const toks = String(U.ui.rkCodes || '').toUpperCase().split(/[\s,;]+/).filter(Boolean), src = String(U.ui.rkSrc || '').trim().slice(0, 40);
+    if (!toks.length) { U.toast('Ketik dulu kode sahamnya, mis. BBCA.', 'warn'); return; }
+    const okc = [...new Set(toks.filter((c) => CODE_OK.test(c)))], bad = toks.filter((c) => !CODE_OK.test(c));
+    if (!okc.length) { U.toast('Kode tidak valid: ' + bad.slice(0, 3).join(', '), 'warn', 5000); return; }
+    let fresh = 0;
+    for (const c of okc) {
+      if (!S.watch.includes(c)) S.watch.push(c);
+      const old = REC()[c], rc = old || (REC()[c] = { at: U.wib(), px0: NaN }); if (!old) fresh++;
+      if (src) rc.src = src; if (!isNum(rc.px0)) { const p = U.price(c); if (isNum(p) && U.srcOf(c) !== 'demo') rc.px0 = p; }
+      if (U.live) U.live.ensure(c);
+    }
+    U.ui.rkCodes = ''; U.save(); if (U.live) U.live.wake();
+    U.toast(`${okc.length} saham ${fresh ? 'ditambahkan' : 'diperbarui'}${bad.length ? ` · kode tak valid: ${bad.slice(0, 3).join(', ')}` : ''}. Mengambil harga…`, bad.length ? 'warn' : 'ok', 4500); U.rerender();
+  });
+
+  /* ---------- DETAIL ---------- */
+  const checks = (r) => {
+    const A = r.ctx && r.ctx.A, b = r.best, L = A && A.last, out = [];
+    if (A) { out.push([/up|naik|bull/i.test(String(A.trend)), `Tren harga: ${A.trend}`]); }
+    if (b && b.valid) { out.push([b.rr >= (S.set.minRR || 2), `Rasio untung:rugi sekitar ${F.n1(b.rr)} : 1 (minimal ${S.set.minRR || 2}:1)`]); out.push([b.riskPct <= 8, `Jarak ke stop ${F.n1(b.riskPct)}% dari harga beli`]); }
+    else out.push([false, 'Belum ada titik masuk yang memenuhi syarat']);
+    if (r.ctx && isNum(r.ctx.adv)) out.push([r.ctx.adv >= S.set.minLiq, `Likuiditas: rata-rata transaksi ${U.fmt.rp(r.ctx.adv)}/hari`]);
+    if (r.sc) { out.push([r.sc.coverage >= 60, `Kelengkapan data analisis ${Math.round(r.sc.coverage)}%`]); const n = r.scores && r.scores.NEWS; if (isNum(n)) out.push([n >= 45, `Berita & katalis: skor ${F.n0(n)}`]); const v = r.scores && r.scores.VAL; if (isNum(v)) out.push([v >= 40, `Valuasi: skor ${F.n0(v)} (makin tinggi makin murah)`]); }
+    if (L && isNum(L.rsi)) out.push([L.rsi < 70, `RSI ${F.n0(L.rsi)} ${L.rsi >= 70 ? '(sudah jenuh beli)' : ''}`.trim()]);
+    return out;
+  };
+  const MISS = { 'Business Quality': ['sk', 'isi penilaian 1–5'], 'Financial Health': ['fd', 'isi KPI bank / lengkapi laporan'], 'Management & Governance': ['sk', 'isi penilaian 1–5'], 'Foreign Flow': ['fl', 'tempel data asing'], 'Broker Activity': ['fl', 'tempel broker summary'], 'Industry Outlook': ['sk', 'isi penilaian 1–5'] };
+  const detail = (root, code) => {
+    code = String(code).toUpperCase();
+    if (!CODE_OK.test(code)) { root.innerHTML = `${hdr('Saham')}${U.empty('Kode tidak valid.', '<button class="btn" data-act="nav" data-to="home">Kembali</button>')}`; return; }
+    if (U.fundAutoKick) U.fundAutoKick(code);
+    const r = evalCode(code), rc = REC()[code], sp = since(code, r.price), b = r.best, cs = r.bars ? checks(r) : [];
+    const lk = (k, l, to) => `<button class="btn sm" data-act="rekom.go" data-c="${code}" data-to="${to}"${k ? ` data-tab="${k}"` : ''}>${l}</button>`;
+    root.innerHTML = `${hdr(code)}
+      <section class="card"><div class="ch"><h3>${esc(code)} <small class="mu">${esc(r.name || r.sector || '')}</small></h3><span class="chip ${r.srcL === 'OTOMATIS' ? 'ok' : r.srcL === 'SIMULASI' ? 'sim' : 'bad'}">${esc(r.srcL)}</span></div>
+        <div class="pbig"><b class="num">${px(r.price)}</b> <span class="pc ${tn(r.chg)}">${pct(r.chg)}</span> <span class="mu">hari ini</span></div>
+        <div class="verdict ${r.v.tone}"><div><b>${esc(r.v.t)}</b><span class="vt">${esc(r.v.s || '')}</span></div></div>
+        ${r.bars ? '<div id="rk-ch" class="pschart"></div>' : ''}</section>
+      ${b && b.valid ? `<section class="card"><div class="ch"><h3>Rencana beli (swing)</h3><span class="chip ${b.status === 'in' ? 'up' : 'warn'}">${esc(b.statusText || '')}</span></div>
+        <div class="stats"><div><b>${px(b.zone[0])}–${px(b.zone[1])}</b><small>zona beli</small></div><div><b class="down">${px(b.stop)}</b><small>stop loss (${F.n1(b.riskPct)}%)</small></div><div><b class="up">${px(b.targets[0].px)}</b><small>target 1 (+${F.n1(b.targets[0].pct)}%)</small></div>${b.targets[1] ? `<div><b class="up">${px(b.targets[1].px)}</b><small>target 2 (+${F.n1(b.targets[1].pct)}%)</small></div>` : ''}</div>
+        <p class="mu">Setup: ${esc(b.name)}. Untung:rugi ± ${F.n1(b.rr)} : 1. Cicil beli 2–3 tahap di zona, jual sebagian di target 1. Bila harga menyentuh stop, keluar — jangan menunggu.</p>
+        <div class="row"><input class="in sm" data-bind="rkCap" value="${esc(U.ui.rkCap == null ? S.set.capital : U.ui.rkCap)}" inputmode="numeric" aria-label="Modal"><span class="mu">modal (Rp) · risiko ${S.set.riskPct}% per saham</span></div>${lotLine(b)}</section>` : r.plan && r.plan.need ? `<section class="card"><p class="mu">${esc(r.plan.need)}</p></section>` : ''}
+      ${r.sc ? `<section class="card"><div class="ch"><h3>Kenapa begini?</h3><span class="chip">skor ${F.n0(r.sc.total)}/100</span></div>
+        ${r.why.length ? `<p><b class="up">Yang mendukung:</b> ${esc(r.why.join(' · '))}</p>` : ''}${r.risks.length ? `<p><b class="down">Yang melemahkan:</b> ${esc(r.risks.join(' · '))}</p>` : ''}
+        ${cs.length ? `<ul class="cl">${cs.map(([ok, t]) => `<li class="${ok ? 'ok' : 'no'}"><span>${ok ? '✓' : '✗'}</span>${esc(t)}</li>`).join('')}</ul>` : ''}
+        ${r.miss.length ? `<p class="mu"><b>Belum diisi:</b> ${r.miss.map((m) => esc(m)).join(', ')}. Lengkapi di <button class="lnk" data-act="rekom.go" data-c="${code}" data-to="analyst">Analisis lengkap</button> supaya penilaian lebih yakin.</p>` : ''}</section>` : ''}
+      <section class="card"><div class="ch"><h3>Catatan rekomendasi</h3><button class="btn sm" data-act="rekom.edit" data-c="${code}">${rc ? 'Ubah' : 'Tambah'}</button></div>
+        ${rc ? `<div class="stats"><div><b>${esc(rc.src || '—')}</b><small>dari</small></div><div><b>${dayTxt(rc.at)}</b><small>tanggal</small></div><div><b class="num">${px(rc.px0)}</b><small>harga saat itu${rc.est ? ' (perkiraan)' : ''}</small></div><div><b class="num ${tn(sp)}">${pct(sp)}</b><small>sejak itu</small></div></div>
+          ${isNum(rc.tp) || isNum(rc.sl) ? `<p class="mu">Saran pemberi: ${isNum(rc.tp) ? `target ${px(rc.tp)} (${isNum(r.price) ? (r.price >= rc.tp ? '<b class="up">tercapai</b>' : `${pct((rc.tp / r.price - 1) * 100)} lagi`) : '–'})` : ''}${isNum(rc.tp) && isNum(rc.sl) ? ' · ' : ''}${isNum(rc.sl) ? `stop ${px(rc.sl)} (${isNum(r.price) ? (r.price <= rc.sl ? '<b class="down">tersentuh</b>' : `jarak ${pct((r.price / rc.sl - 1) * 100)}`) : '–'})` : ''}</p>` : ''}${rc.note ? `<p class="pre">${esc(rc.note)}</p>` : ''}` : '<p class="mu">Belum ada catatan. Tambahkan siapa yang merekomendasikan, harga saat itu, dan target/stop dari mereka.</p>'}</section>
+      <section class="card"><div class="ch"><h3>Lanjut analisis</h3></div><div class="row wrap">${lk('', 'Analisis lengkap', 'analyst')}${lk('', 'Rencana beli', 'entry')}${lk('', 'Kapan jual', 'exit')}${lk('', 'Berita', 'news')}${lk('', 'Broker & asing', 'broker')}<button class="btn sm" data-act="rekom.prompt" data-c="${code}">Salin prompt untuk Claude</button><button class="btn sm dng" data-act="rekom.del" data-c="${code}">Hapus dari daftar</button></div></section>
+      <p class="disc">Edukasi, <b>bukan rekomendasi investasi</b>. Verdict otomatis bisa salah; periksa sendiri sebelum membeli.</p>`;
+    if (r.bars) { const host = $('#rk-ch', root); if (host) U.priceChart(host, code, { bars: r.bars, k: 'd', height: 260, n: 90, ma: true, bb: false, sub: 'rsi', lines: b && b.valid ? [{ price: b.stop, color: '#D6245E' }, { price: b.zone[1], color: '#2F6FEB' }, { price: b.targets[0].px, color: '#17803D' }] : undefined }); }
+  };
+  const lotLine = (b) => {
+    const cap = U.num(U.ui.rkCap == null ? S.set.capital : U.ui.rkCap), sz = E.sizePosition({ capital: cap, riskPct: S.set.riskPct, entry: b.entry, stop: b.stop, feeBuy: S.set.feeBuy, feeSell: S.set.feeSell });
+    return sz.lots ? `<p>Dengan modal ${U.fmt.rp(cap)} dan batas rugi ${S.set.riskPct}%, beli ± <b>${F.n0(sz.lots)} lot</b> (nilai ${U.fmt.rp(sz.cost)}, rugi maksimal ± ${U.fmt.rp(sz.riskRp)} bila kena stop).</p>` : `<p class="mu">${esc(sz.note || 'Modal terlalu kecil untuk 1 lot dengan batas risiko ini.')}</p>`;
+  };
+  const hdr = (t) => `<div class="mh" style="--c:${COLOR}"><button class="back" data-act="nav" data-to="home" aria-label="Kembali">‹</button><h2>${esc(t)}</h2></div>`;
+  U.MOD('rekom', { name: 'REKOMENDASI', color: COLOR, render(root) { const sub = U.sub(); if (sub) detail(root, decodeURIComponent(sub)); else U.rekomHome(root); } });
+
+  U.act('rekom.go', (el) => { S.active = el.dataset.c; U.save(); U.go(el.dataset.to); window.scrollTo(0, 0); });
+  U.act('rekom.del', async (el) => { const c = el.dataset.c; if (!(await U.confirm(`Hapus ${c} dari daftar rekomendasi? Catatan rekomendasinya ikut terhapus.`, 'Hapus'))) return; S.watch = S.watch.filter((x) => x !== c); if (!S.watch.length) S.watch = ['BBCA']; delete REC()[c]; if (S.active === c) S.active = S.watch[0]; U.save(); U.go('home'); });
+  U.act('rekom.edit', (el) => {
+    const c = el.dataset.c, rc = REC()[c] || {}, v = (x) => (isNum(x) ? x : '');
+    const body = `<label class="fl">Dari siapa<input id="re-src" class="in" maxlength="40" value="${esc(rc.src || '')}"></label><label class="fl">Harga saat direkomendasikan<input id="re-px" class="in" inputmode="decimal" value="${v(rc.px0)}"></label><label class="fl">Target dari pemberi (opsional)<input id="re-tp" class="in" inputmode="decimal" value="${v(rc.tp)}"></label><label class="fl">Stop dari pemberi (opsional)<input id="re-sl" class="in" inputmode="decimal" value="${v(rc.sl)}"></label><label class="fl">Catatan<textarea id="re-nt" class="in" rows="3" maxlength="500">${esc(rc.note || '')}</textarea></label>`;
+    U.modal({ title: `Catatan ${c}`, body, actions: [{ label: 'Batal' }, { label: 'Simpan', primary: true, onClick: (ctl) => {
+      const g = (id) => ctl.body.querySelector(id), n = (id) => { const x = U.num(g(id).value); return isNum(x) && x > 0 ? x : NaN; };
+      const o = REC()[c] || (REC()[c] = { at: U.wib() }); o.src = String(g('#re-src').value).trim().slice(0, 40); o.px0 = n('#re-px'); o.est = 0; o.tp = n('#re-tp'); o.sl = n('#re-sl'); o.note = String(g('#re-nt').value).slice(0, 500); U.save(); U.rerender();
+    } }] });
+  });
+  U.act('rekom.prompt', (el) => {
+    const c = el.dataset.c, r = evalCode(c), rc = REC()[c], b = r.best;
+    const L = [`Tolong analisis saham ${c} (BEI) untuk keputusan swing trading beberapa hari–minggu. Jawab dalam Bahasa Indonesia sederhana.`, `Harga terakhir: ${px(r.price)} (${pct(r.chg)} hari ini). Data: ${r.srcL}, tertunda ±10–15 menit.`];
+    if (r.sc) L.push(`Skor Meja: ${F.n0(r.sc.total)}/100 (kelengkapan data ${Math.round(r.sc.coverage)}%). Mendukung: ${r.why.join(', ') || '-'}. Melemahkan: ${r.risks.join(', ') || '-'}. Belum terisi: ${r.miss.join(', ') || '-'}.`);
+    if (b && b.valid) L.push(`Rencana teknikal: zona beli ${px(b.zone[0])}–${px(b.zone[1])}, stop ${px(b.stop)}, target ${b.targets.map((t) => px(t.px)).join(' / ')}, untung:rugi ±${F.n1(b.rr)}:1.`);
+    if (rc) L.push(`Rekomendasi dari: ${rc.src || '-'} pada ${dayTxt(rc.at)}, harga saat itu ${px(rc.px0)}${isNum(rc.tp) ? `, target ${px(rc.tp)}` : ''}${isNum(rc.sl) ? `, stop ${px(rc.sl)}` : ''}.`);
+    L.push('Tugas: (1) nilai apakah rekomendasi itu masuk akal, (2) risiko utama, (3) kondisi yang membatalkan skenario, (4) apa yang perlu saya cek lagi. Jangan memberi kepastian; sebutkan batas datanya.');
+    U.copy(L.join('\n'), 'Prompt tersalin — tempel di Claude');
+  });
+
+  /* ---------- menu bawah tetap (semua halaman) ---------- */
+  const BN = [['home', 'Beranda', 'scanner'], ['analyst', 'Analisis', 'analyst'], ['entry', 'Rencana', 'entry'], ['pasar', 'Pasar', 'pasar'], ['news', 'Berita', 'news']];
+  const bnav = () => {
+    let el = document.getElementById('bnav'); if (!el) { el = document.createElement('nav'); el.id = 'bnav'; el.setAttribute('aria-label', 'Menu utama'); document.body.appendChild(el); document.body.classList.add('hasbn'); }
+    const rt = U.route().split('/')[0] || 'home', cur = rt === 'rekom' ? 'home' : rt;
+    el.innerHTML = BN.map(([k, l, ic]) => `<button class="${k === cur ? 'on' : ''}" data-act="nav" data-to="${k}" aria-label="${l}"${k === cur ? ' aria-current="page"' : ''}>${U.ico(ic)}<span>${l}</span></button>`).join('');
+  };
+  const rr = U.rerender; U.rerender = function () { const r = rr.apply(this, arguments); try { bnav(); } catch (e) { /* abaikan */ } return r; };
+  window.addEventListener('hashchange', () => { try { bnav(); } catch (e) { /* abaikan */ } });
+  try { bnav(); } catch (e) { /* abaikan */ }
 })(UI);
 
 window.MT = MT; window.UI = UI;
