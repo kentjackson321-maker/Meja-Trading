@@ -3123,7 +3123,18 @@ const MT = (function () {
     const S = {}, A = c.A && !c.A.insufficient ? c.A : null, q = c.quant && !c.quant.insufficient ? c.quant : null, fu = c.fund, man = c.manual || {};
     if (A) S.TECH = A.score;
     const r5 = (x) => (isNum(x) ? clamp((x - 1) / 4 * 100, 0, 100) : null);
-    S.BQ = r5(man.bq); S.IND = r5(man.ind); S.GOV = r5(man.gov); if (isNum(S.GOV) && c.govFlags) S.GOV = clamp(S.GOV - 15 * c.govFlags, 0, 100);
+    S.BQ = r5(man.bq); S.IND = r5(man.ind);
+    /* perkiraan OTOMATIS bila penilaian manual kosong (dibatasi 25–80 agar tidak ekstrem; ditandai di c.autoAsp) */
+    c.autoAsp = {};
+    if (!isNum(S.BQ) && fu && fu.rows.length >= 2) {
+      const rs = fu.rows.slice(-4), roe = rs.map((x) => x.roe).filter(isNum), gm = rs.map((x) => x.gm).filter(isNum), rg = rs.map((x) => x.revG).filter(isNum), nm = rs.map((x) => x.nm).filter(isNum), parts = [];
+      if (roe.length >= 2) parts.push(clamp(mean(roe) * 4, 0, 100));
+      if (gm.length >= 3) { const m = mean(gm), sd = Math.sqrt(mean(gm.map((x) => (x - m) * (x - m)))); parts.push(clamp(100 - sd * 8, 0, 100)); }
+      if (rg.length >= 2) parts.push(clamp(50 + mean(rg) * 3, 0, 100));
+      if (nm.length >= 2) parts.push(nm.filter((x) => x > 0).length / nm.length * 100);
+      if (parts.length >= 2) { S.BQ = clamp(mean(parts), 25, 80); c.autoAsp.BQ = `dari ${rs.length} tahun laporan: ROE rata-rata ${roe.length ? n0(mean(roe)) + '%' : '–'}, konsistensi margin, pertumbuhan pendapatan, tahun laba`; }
+    }
+    if (!isNum(S.IND) && c.indAuto && isNum(c.indAuto.score)) { S.IND = clamp(c.indAuto.score, 25, 80); c.autoAsp.IND = c.indAuto.why; } S.GOV = r5(man.gov); if (isNum(S.GOV) && c.govFlags) S.GOV = clamp(S.GOV - 15 * c.govFlags, 0, 100);
     if (c.adv > 0) { const b = c.adv / 1e9; S.LIQ = b >= 50 ? 100 : b >= 10 ? 80 : b >= 2 ? 60 : b >= 0.5 ? 35 : 10; }
     if (q) { const vs = clamp(100 - (q.vol - 15) * 2, 0, 100), ds = clamp(100 - (-q.dd.mdd - 10) * 2, 0, 100), ws = q.var ? clamp(100 - (-q.var.var - 1) * 20, 0, 100) : vs; S.RISK = 0.4 * vs + 0.4 * ds + 0.2 * ws; }
     if (fu && fu.rows.length) {
@@ -4535,7 +4546,16 @@ const UI = (function () {
     const ys = fu ? fu.raw : [], altman = fu && ys.length && sector !== 'Bank' ? E.altman(ys[ys.length - 1]) : null, beneish = fu && ys.length >= 2 ? E.beneish(ys) : null, pio = fu && ys.length >= 2 ? E.piotroski(ys) : null;
     const val = F0 && isNum(price) ? E.valuation(F0, price, man.val || {}) : null, bf = U.brokerFor ? U.brokerFor(code) : { main: null, cons: null }, flowRows = S.flow[code] || [];
     const quant = bars ? E.quant(bars, U.bars('IHSG'), S.set.rf) : null;
-    return { code, bars, A, quant, adv: bars ? U.adv(code) : NaN, fund: fu, altman, beneish, piotroski: pio, val, fundFlags: fu ? fu.flags : [], manual: man, sector, price, news: E.analyzeNews(S.news[code] || [], U.wib(), 90), flowRows, flow: flowRows.length ? E.flowAnalysis(flowRows, bars) : null, broker: bf.main, brokerCons: bf.cons, brokerPeriods: bf.periods || {}, govFlags: man.govFlags || 0, bankKpi: man.bankKpi || null };
+    let indAuto = null;
+    try { /* Industry Outlook otomatis: momentum 60 hari sektor ini vs IHSG + porsi saham sektor di atas MA50 (hanya data harga ASLI) */
+      const peers = (E.UNIVERSE || []).filter((u) => u[2] === sector && u[0]).map((u) => U.seriesOf(u[0]).d).filter((d) => d && d.src && d.src !== 'demo' && d.bars && d.bars.length >= 61), ih = U.bars('IHSG');
+      if (sector && peers.length >= 2 && ih && ih.length >= 61) {
+        const ret = (b) => (b[b.length - 1].c / b[b.length - 61].c - 1) * 100, avg = (a) => a.reduce((x, y) => x + y, 0) / a.length, sr = avg(peers.map((d) => ret(d.bars))), rel = sr - ret(ih);
+        const sh = peers.filter((d) => { const b = d.bars, n = b.length; if (n < 50) return false; let t = 0; for (let i = n - 50; i < n; i++) t += b[i].c; return b[n - 1].c > t / 50; }).length / peers.length;
+        indAuto = { score: 50 + rel * 2 + (sh - 0.5) * 30, why: `${peers.length} saham sektor ${sector}: ${sr >= 0 ? '+' : ''}${sr.toFixed(1)}% dalam 60 hari (${rel >= 0 ? 'unggul' : 'tertinggal'} ${Math.abs(rel).toFixed(1)} poin dari IHSG), ${Math.round(sh * 100)}% di atas MA50` };
+      }
+    } catch (e) { indAuto = null; }
+    return { code, bars, A, quant, adv: bars ? U.adv(code) : NaN, fund: fu, altman, beneish, piotroski: pio, val, fundFlags: fu ? fu.flags : [], manual: man, indAuto, sector, price, news: E.analyzeNews(S.news[code] || [], U.wib(), 90), flowRows, flow: flowRows.length ? E.flowAnalysis(flowRows, bars) : null, broker: bf.main, brokerCons: bf.cons, brokerPeriods: bf.periods || {}, govFlags: man.govFlags || 0, bankKpi: man.bankKpi || null };
   };
   // Minta Claude (kapabilitas sample) menjawab; dialog menampilkan hasil bertahap.
   U.askClaude = async (title, prompt) => {
@@ -6759,6 +6779,7 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
       ${r.sc ? `<section class="card"><div class="ch"><h3>Kenapa begini?</h3><span class="chip">skor ${F.n0(r.sc.total)}/100</span></div>
         ${r.why.length ? `<p><b class="up">Yang mendukung:</b> ${esc(r.why.join(' · '))}</p>` : ''}${r.risks.length ? `<p><b class="down">Yang melemahkan:</b> ${esc(r.risks.join(' · '))}</p>` : ''}
         ${cs.length ? `<ul class="cl">${cs.map(([ok, t]) => `<li class="${ok ? 'ok' : 'no'}"><span>${ok ? '✓' : '✗'}</span>${esc(t)}</li>`).join('')}</ul>` : ''}
+        ${r.ctx && r.ctx.autoAsp && Object.keys(r.ctx.autoAsp).length ? `<p class="mu"><b>Terisi otomatis (perkiraan kasar, bukan penilaian ahli):</b></p><ul class="cl">${Object.entries(r.ctx.autoAsp).map(([k, w]) => `<li class="ok"><span>≈</span>${esc(k === 'BQ' ? 'Business Quality' : 'Industry Outlook')}: ${esc(w)}. Bisa Anda timpa lewat <button class="lnk" data-act="rekom.go" data-c="${code}" data-to="analyst">Analisis lengkap</button>.</li>`).join('')}</ul>` : ''}
         ${r.miss.length ? `<p class="mu"><b>Belum diisi:</b> ${r.miss.map((m) => esc(m)).join(', ')}. Lengkapi di <button class="lnk" data-act="rekom.go" data-c="${code}" data-to="analyst">Analisis lengkap</button> supaya penilaian lebih yakin.</p>` : ''}</section>` : ''}
       <section class="card"><div class="ch"><h3>Catatan rekomendasi</h3><button class="btn sm" data-act="rekom.edit" data-c="${code}">${rc ? 'Ubah' : 'Tambah'}</button></div>
         ${rc ? `<div class="stats"><div><b>${esc(rc.src || '—')}</b><small>dari</small></div><div><b>${dayTxt(rc.at)}</b><small>tanggal</small></div><div><b class="num">${px(rc.px0)}</b><small>harga saat itu${rc.est ? ' (perkiraan)' : ''}</small></div><div><b class="num ${tn(sp)}">${pct(sp)}</b><small>sejak itu</small></div></div>
