@@ -3159,6 +3159,22 @@ const MT = (function () {
     const f = c.flow; if (f && !f.insufficient && isNum(f.posRatio)) S.FF = clamp(20 + 80 * f.posRatio + (f.win[20] > 0 ? 5 : -5), 0, 100);
     const b = c.broker; if (b && !b.empty) { S.BR = { 'Strong Accumulation': 90, Accumulation: 72, Netral: 50, Distribution: 30, 'Strong Distribution': 12 }[b.label]; const bc = c.brokerCons; if (bc && bc.label === 'Konsisten akumulasi') S.BR = Math.min(100, S.BR + 5); else if (bc && bc.label === 'Konsisten distribusi') S.BR = Math.max(0, S.BR - 5); }
     const nw = c.news; if (nw && nw.n > 0) S.NEWS = clamp(50 + 50 * nw.idx - Math.min(20, nw.dilution.length * 10) + Math.min(10, nw.confirmed.filter((x) => x.s > 0.2).length * 5), 0, 100);
+    /* PROKSI otomatis untuk tata kelola, aliran asing, aktivitas broker bila tidak diisi (bukan data sebenarnya; dibatasi sempit) */
+    if (!isNum(S.GOV)) {
+      const sig = [], ni = c.news && c.news.items ? c.news.items : [], red = ni.filter((x) => (x.tags || []).some((t) => ['suspensi', 'pkpu', 'delisting'].includes(t.id)) || /sanksi|gugatan|korupsi|penipuan|manipulasi|pailit|disclaimer|tidak menyatakan pendapat|denda/i.test(x.title || ''));
+      let g = 60, have = false;
+      const bn = c.beneish; if (bn && !bn.insufficient) { have = true; if (bn.m <= -2.22) { g += 10; sig.push('laporan keuangan lolos uji manipulasi (Beneish)'); } else if (bn.m > -1.78) { g -= 25; sig.push('uji Beneish menandai risiko manipulasi laporan'); } }
+      if (c.fundFlags && c.fundFlags.some((f) => /dilusi/i.test(f))) { have = true; g -= 10; sig.push('saham beredar naik >5% setahun (dilusi)'); }
+      if (c.altman && !c.altman.insufficient && c.altman.zone === 'Distress') { g -= 10; sig.push('risiko kebangkrutan tinggi (Altman)'); }
+      if (c.news && c.news.n > 0) { have = true; if (red.length) { g -= Math.min(40, 20 * red.length); sig.push(red.length + ' berita bernada sanksi/suspensi/gugatan'); } else sig.push('tidak ada berita sanksi/suspensi dalam 90 hari'); }
+      if (have) { S.GOV = clamp(g, 25, 75); c.autoAsp.GOV = 'proksi dari: ' + sig.join('; ') + ' — bukan penilaian manajemen sesungguhnya'; }
+    }
+    const bb = c.bars, nb = bb ? bb.length : 0;
+    if (nb >= 40 && A) {
+      if (!isNum(S.FF)) { let up = 0, tot = 0; for (let i = nb - 20; i < nb; i++) { const v = bb[i].v || 0; tot += v; if (bb[i].c >= bb[i - 1].c) up += v; } const L = A.last || {};
+        if (tot > 0) { const ur = up / tot; S.FF = clamp(50 + (L.obv > L.obvMA ? 10 : -10) + (ur - 0.5) * 60, 35, 65); c.autoAsp.FF = `proksi dari harga & volume (${Math.round(ur * 100)}% volume 20 hari terjadi saat harga naik, OBV ${L.obv > L.obvMA ? 'di atas' : 'di bawah'} rata-ratanya) — BUKAN data jual-beli asing sebenarnya`; } }
+      if (!isNum(S.BR)) { const L = A.last || {}, a = A.adl, vw = L.vwap; if (a && a.length > 21 && isNum(vw)) { const sl = a[a.length - 1] - a[a.length - 21], up = sl > 0, ab = L.c > vw; S.BR = clamp(50 + (up ? 10 : -10) + (ab ? 8 : -8), 35, 65); c.autoAsp.BR = `proksi dari akumulasi/distribusi harga-volume (${up ? 'naik' : 'turun'} 20 hari) dan posisi terhadap VWAP (${ab ? 'di atas' : 'di bawah'}) — BUKAN broker summary sebenarnya`; } }
+    }
     for (const k in S) if (!isNum(S[k])) delete S[k];
     return S;
   };
@@ -6682,6 +6698,7 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
     else hit(false, 'Belum ada setup beli yang rapi (zona, stop, dan target belum terbentuk)');
     if (b && b.valid && isNum(b.rr)) hit(b.rr >= minRR, `Untung:rugi ${F.n1(b.rr)} : 1 (minimal ${F.n1(minRR)} : 1)`);
     if (isNum(tech)) hit(tech >= 45, `Skor teknikal (tren, momentum, volume) ${F.n0(tech)}/100 (minimal 45)`);
+    { const na = r.ctx && r.ctx.autoAsp ? Object.keys(r.ctx.autoAsp).length : 0; if (na) hit(na <= 2, `${na} aspek hanya perkiraan otomatis (${Object.keys(r.ctx.autoAsp).join(', ')}) — keyakinan lebih rendah daripada data asli`); }
     hit(cov >= 60, `Kelengkapan data ${F.n0(cov)}% (minimal 60% agar bisa disebut "layak dicicil"; kurang dari itu paling tinggi "teknikal bagus")`);
     const k = r.v.k, nx = k === 'buy' && r.v.t === 'LAYAK DICICIL' ? 'Semua syarat utama terpenuhi. Tetap cicil 2–3 tahap dan patuhi stop loss.' : r.v.t === 'TEKNIKAL BAGUS' ? 'Teknikal & posisi harga sudah memenuhi syarat. Agar naik menjadi "layak dicicil", lengkapi data fundamental/asing/broker sampai ≥ 60%.' : k === 'wait' ? 'Skor sudah cukup. Yang kurang: harga belum masuk zona beli. Tunggu harga turun ke zona.' : k === 'late' ? 'Harga sudah meninggalkan zona beli. Tunggu koreksi/retest, jangan dikejar.' : k === 'avoid' ? 'Skor atau kategorinya terlalu lemah. Tidak ada setup yang layak sampai kondisinya membaik.' : 'Skor belum cukup tinggi atau belum ada titik masuk. Pantau sampai skor naik dan harga masuk zona.';
     return { c, nx };
@@ -6779,7 +6796,7 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
       ${r.sc ? `<section class="card"><div class="ch"><h3>Kenapa begini?</h3><span class="chip">skor ${F.n0(r.sc.total)}/100</span></div>
         ${r.why.length ? `<p><b class="up">Yang mendukung:</b> ${esc(r.why.join(' · '))}</p>` : ''}${r.risks.length ? `<p><b class="down">Yang melemahkan:</b> ${esc(r.risks.join(' · '))}</p>` : ''}
         ${cs.length ? `<ul class="cl">${cs.map(([ok, t]) => `<li class="${ok ? 'ok' : 'no'}"><span>${ok ? '✓' : '✗'}</span>${esc(t)}</li>`).join('')}</ul>` : ''}
-        ${r.ctx && r.ctx.autoAsp && Object.keys(r.ctx.autoAsp).length ? `<p class="mu"><b>Terisi otomatis (perkiraan kasar, bukan penilaian ahli):</b></p><ul class="cl">${Object.entries(r.ctx.autoAsp).map(([k, w]) => `<li class="ok"><span>≈</span>${esc(k === 'BQ' ? 'Business Quality' : 'Industry Outlook')}: ${esc(w)}. Bisa Anda timpa lewat <button class="lnk" data-act="rekom.go" data-c="${code}" data-to="analyst">Analisis lengkap</button>.</li>`).join('')}</ul>` : ''}
+        ${r.ctx && r.ctx.autoAsp && Object.keys(r.ctx.autoAsp).length ? `<p class="mu"><b>Terisi otomatis (perkiraan/proksi, bukan data atau penilaian sebenarnya):</b></p><ul class="cl">${Object.entries(r.ctx.autoAsp).map(([k, w]) => `<li class="ok"><span>≈</span>${esc({ BQ: 'Business Quality', IND: 'Industry Outlook', GOV: 'Management & Governance', FF: 'Foreign Flow', BR: 'Broker Activity' }[k] || k)}: ${esc(w)}. Bisa Anda timpa lewat <button class="lnk" data-act="rekom.go" data-c="${code}" data-to="analyst">Analisis lengkap</button>.</li>`).join('')}</ul>` : ''}
         ${r.miss.length ? `<p class="mu"><b>Belum diisi:</b> ${r.miss.map((m) => esc(m)).join(', ')}. Lengkapi di <button class="lnk" data-act="rekom.go" data-c="${code}" data-to="analyst">Analisis lengkap</button> supaya penilaian lebih yakin.</p>` : ''}</section>` : ''}
       <section class="card"><div class="ch"><h3>Catatan rekomendasi</h3><button class="btn sm" data-act="rekom.edit" data-c="${code}">${rc ? 'Ubah' : 'Tambah'}</button></div>
         ${rc ? `<div class="stats"><div><b>${esc(rc.src || '—')}</b><small>dari</small></div><div><b>${dayTxt(rc.at)}</b><small>tanggal</small></div><div><b class="num">${px(rc.px0)}</b><small>harga saat itu${rc.est ? ' (perkiraan)' : ''}</small></div><div><b class="num ${tn(sp)}">${pct(sp)}</b><small>sejak itu</small></div></div>
