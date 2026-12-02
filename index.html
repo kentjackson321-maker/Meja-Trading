@@ -396,6 +396,9 @@ body.hasbn{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 .ses .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.ses .stats>div{min-width:0}
 .ses .stats small{display:block;opacity:.7;font-size:.72rem}
 @media(max-width:420px){.ses .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+button.hm{font:inherit;text-align:left;cursor:pointer;width:100%;border:0;-webkit-tap-highlight-color:transparent}
+button.hm:active{transform:scale(.98)}
+.modal .tb tr[data-act]:active{background:var(--line,#0001)}
 
 </style>
 </head><body>
@@ -3599,11 +3602,11 @@ const MT = (function () {
     const rows = [];
     for (const code of Object.keys(map || {})) {
       const r = map[code], x = which === 'full' ? r && r.full : r && r.sessions && r.sessions.find((q) => q.id === which);
-      if (x && E.isNum(x.pct) && x.has !== false) rows.push({ code, pct: x.pct, turn: x.turn || 0, v: x.v || 0, c: x.c, sector: sectorOf ? sectorOf(code) : '' });
+      if (x && E.isNum(x.pct) && x.has !== false) rows.push({ code, pct: x.pct, turn: x.turn || 0, v: x.v || 0, c: x.c, o: x.o, h: x.h, l: x.l, sector: sectorOf ? sectorOf(code) : '' });
     }
     const up = rows.slice().sort((a, b) => b.pct - a.pct), act = rows.slice().sort((a, b) => b.turn - a.turn);
-    const sec = {}; for (const r of rows) { const k = r.sector || '-'; (sec[k] = sec[k] || []).push(r.pct); }
-    const sectors = Object.entries(sec).map(([name, a]) => ({ name, n: a.length, avg: a.reduce((x, y) => x + y, 0) / a.length })).sort((a, b) => b.avg - a.avg);
+    const sec = {}; for (const r of rows) { const k = r.sector || '-'; (sec[k] = sec[k] || []).push(r); }
+    const sectors = Object.entries(sec).map(([name, a]) => ({ name, n: a.length, avg: a.reduce((x, y) => x + y.pct, 0) / a.length, rows: a.slice().sort((p, q) => q.pct - p.pct) })).sort((a, b) => b.avg - a.avg);
     return { n: rows.length, up: rows.filter((r) => r.pct > 0).length, dn: rows.filter((r) => r.pct < 0).length, gain: up.slice(0, 5), lose: up.filter((r) => r.pct < 0).slice(-5).reverse(), active: act.slice(0, 5), sectors };
   };
 })();
@@ -6874,7 +6877,7 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
         ${rk && rk.n ? `<p class="mu">Dari ${rk.n} saham: naik <b class="up">${rk.up}</b> · turun <b class="down">${rk.dn}</b> · datar ${rk.n - rk.up - rk.dn}. Perubahan ${ses === 's2' ? 'selama Sesi II (dari penutupan Sesi I)' : ses === 's1' ? 'sejak penutupan kemarin sampai akhir Sesi I' : 'seharian dari penutupan kemarin'}.</p>
           <div class="grid2 mv"><div><h4>Penguat</h4>${list(rk.gain)}</div><div><h4>Pelemah</h4>${list(rk.lose)}</div></div>
           <h4 class="ph">Paling ramai (perkiraan nilai transaksi)</h4><div>${list(rk.active, 'act')}</div>
-          <h4 class="ph">Sektor</h4><div class="heat">${rk.sectors.map((x) => `<div class="hm ${tn(x.avg)}" style="--a:${Math.min(1, Math.abs(x.avg) / 2).toFixed(2)}"><b>${esc(x.name)}</b><span class="num">${P(x.avg)}</span><small>${x.n} saham</small></div>`).join('')}</div>`
+          <h4 class="ph">Sektor</h4><div class="heat">${rk.sectors.map((x) => `<button type="button" class="hm ${tn(x.avg)}" data-act="rekap.sec" data-n="${esc(x.name)}" aria-label="Lihat saham sektor ${esc(x.name)}" style="--a:${Math.min(1, Math.abs(x.avg) / 2).toFixed(2)}"><b>${esc(x.name)}</b><span class="num">${P(x.avg)}</span><small>${x.n} saham · ketuk ›</small></button>`).join('')}</div>`
           : R.busy ? '<p class="mu">Mengambil data saham…</p>' : `<p class="mu">${R.err ? 'Gagal: ' + esc(U.live.i.errText(R.err)) : 'Belum dimuat.'}</p>`}</section>`;
     }
     root.innerHTML = `${hdr(`<button class="btn sm" data-act="rekap.load">Segarkan</button>`)}
@@ -6890,6 +6893,14 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
     const ih = R.ihsg, row = (s) => (s && s.has ? `<tr data-act="nav" data-to="rekap"><td><b>${esc(s.name)}</b> <small class="mu">${esc(s.label)}</small></td><td class="num">${I(s.c)}</td><td class="num ${tn(s.pct)}">${P(s.pct)}</td></tr>` : `<tr data-act="nav" data-to="rekap"><td><b>${esc(s ? s.name : '')}</b></td><td colspan="2" class="mu">belum mulai</td></tr>`);
     return `<section class="card"><div class="ch"><h3>Rekap sesi IHSG</h3><button class="btn sm" data-act="nav" data-to="rekap">Buka rekap</button></div>${ih ? `<div class="tw"><table class="tb tap"><tbody>${ih.sessions.map(row).join('')}</tbody></table></div><p class="fine">${dayTxt(ih.day)} · ${hm(R.at + WIB)} WIB · Yahoo, tertunda.</p>` : '<p class="mu">Ketuk "Buka rekap" untuk memuat Sesi I &amp; Sesi II.</p>'}</section>`;
   };
+  const secRows = (name) => { const ses = U.ui.rkS || 's2', rk = E.rankRecap(R.stocks, ses, U.sectorOf), x = rk.sectors.find((q) => q.name === name); return { ses, x }; };
+  const pxf = (v) => (isNum(v) ? E.instrFmt({ dec: 0 }, v) : '–');
+  U.act('rekap.sec', (el) => {
+    const { ses, x } = secRows(el.dataset.n); if (!x) return; const nm = ses === 's1' ? 'Sesi I' : ses === 's2' ? 'Sesi II' : 'Seharian';
+    const body = `<p class="mu">${esc(x.name)} · ${nm} · rata-rata <b class="${tn(x.avg)}">${P(x.avg)}</b> dari ${x.n} saham. Ketuk saham untuk analisis lengkap.</p><div class="tw"><table class="tb"><thead><tr><th>Saham</th><th class="num">Tutup</th><th class="num">%</th><th class="num">Buka</th><th class="num">Tinggi</th><th class="num">Rendah</th><th class="num">Nilai*</th></tr></thead><tbody>${x.rows.map((r) => `<tr data-act="rekap.stk" data-c="${esc(r.code)}" style="cursor:pointer"><td><b>${esc(r.code)}</b></td><td class="num">${pxf(r.c)}</td><td class="num ${tn(r.pct)}">${P(r.pct)}</td><td class="num">${pxf(r.o)}</td><td class="num">${pxf(r.h)}</td><td class="num">${pxf(r.l)}</td><td class="num">${rp(r.turn)}</td></tr>`).join('')}</tbody></table></div><p class="fine">*Perkiraan harga × volume. Data Yahoo, tertunda ±10–15 menit.</p>`;
+    U.modal({ title: 'Sektor ' + x.name, body, wide: true, actions: [] });
+  });
+  U.act('rekap.stk', (el) => { const m = document.querySelector('.modal'); if (m) m.remove(); S.active = el.dataset.c; U.save(); U.go('rekom/' + el.dataset.c); window.scrollTo(0, 0); });
   U.act('rekap.tab', (el) => { U.ui.rkS = el.dataset.k; U.rerender(); });
   U.act('rekap.load', async () => { await R.loadIhsg(true); R.stAt = 0; R.loadStocks(true); });
   U.act('rekap.stocks', () => R.loadStocks(true));
