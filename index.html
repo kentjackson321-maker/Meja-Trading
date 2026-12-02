@@ -390,6 +390,13 @@ ul.pl li.up{color:var(--up)}ul.pl li.down{color:var(--down)}ul.pl li.warn{color:
 #bnav button svg{width:20px;height:20px}#bnav button.on{color:var(--accent);background:var(--surface2)}
 body.hasbn{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 
+/* ===== REKAP SESI ===== */
+.ses{padding:2px 0}.ses .ch{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.ses .pbig{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px;margin:4px 0 8px}.ses .pbig b{font-size:1.6rem}
+.ses .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.ses .stats>div{min-width:0}
+.ses .stats small{display:block;opacity:.7;font-size:.72rem}
+@media(max-width:420px){.ses .stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
 </head><body>
 <header class="hdr"><div class="hdr-in">
@@ -3555,6 +3562,50 @@ const MT = (function () {
     L.push('', 'TUGAS:', `1) Kondisi ${inst.label} saat ini: tren, momentum, level kunci.`, `2) Apa dampaknya ke saham-saham BEI (sektor yang diuntungkan/dirugikan) dan ke IHSG?`, '3) Skenario naik / sideways / turun beserta pemicu yang perlu dipantau.', '4) Risiko & hal yang tidak bisa disimpulkan dari data di atas.', 'Ini bukan nasihat investasi; saya yang memutuskan.');
     return L.join('\n');
   };
+
+  /* ---------- REKAP SESI (Sesi I / Sesi II) dari bar intraday; t = jam dinding WIB sebagai "UTC" ---------- */
+  const SDAY = 86400000;
+  E.sessionDef = (wd) => (wd === 5
+    ? [{ id: 's1', name: 'Sesi I', a: 540, b: 690, label: '09:00–11:30' }, { id: 's2', name: 'Sesi II', a: 840, b: 950, label: '14:00–15:50' }]
+    : [{ id: 's1', name: 'Sesi I', a: 540, b: 720, label: '09:00–12:00' }, { id: 's2', name: 'Sesi II', a: 810, b: 950, label: '13:30–15:50' }]);
+  const agg = (arr) => {
+    if (!arr.length) return null; let h = -Infinity, l = Infinity, v = 0, turn = 0;
+    for (const b of arr) { if (b.h > h) h = b.h; if (b.l < l) l = b.l; v += b.v || 0; turn += (b.v || 0) * b.c; }
+    return { n: arr.length, o: arr[0].o, h, l, c: arr[arr.length - 1].c, v, turn, last: arr[arr.length - 1].t };
+  };
+  /* day: ms awal hari WIB (opsional; default hari terakhir yang punya bar). Hasil: {day, wd, prev, sessions[], full} atau null */
+  E.sessionRecap = (bars, day) => {
+    if (!Array.isArray(bars) || !bars.length) return null;
+    const rows = bars.filter((b) => b && E.isNum(b.t) && E.isNum(b.c) && b.c > 0 && E.isNum(b.o) && E.isNum(b.h) && E.isNum(b.l));
+    if (!rows.length) return null;
+    const d = E.isNum(day) ? day : Math.floor(rows[rows.length - 1].t / SDAY) * SDAY;
+    const today = rows.filter((b) => Math.floor(b.t / SDAY) * SDAY === d), before = rows.filter((b) => b.t < d);
+    if (!today.length) return null;
+    const prev = before.length ? before[before.length - 1].c : NaN, wd = E.parts(d).wd, def = E.sessionDef(wd);
+    const sessions = []; let ref = prev;
+    for (const sd of def) {
+      const arr = today.filter((b) => { const m = Math.round((b.t - d) / 60000); return m >= sd.a && m < sd.b; }), a = agg(arr);
+      const done = !!a && Math.round((a.last - d) / 60000) >= sd.b - 20;
+      const o = { id: sd.id, name: sd.name, label: sd.label, has: !!a, done, ref, pct: NaN, ptp: NaN };
+      if (a) { Object.assign(o, a); o.pct = ref > 0 ? (a.c / ref - 1) * 100 : NaN; o.rng = a.l > 0 ? (a.h / a.l - 1) * 100 : NaN; ref = a.c; }
+      sessions.push(o);
+    }
+    const f = agg(today.filter((b) => { const m = Math.round((b.t - d) / 60000); return def.some((sd) => m >= sd.a && m < sd.b); })) || agg(today);
+    const full = f ? Object.assign({}, f, { pct: prev > 0 ? (f.c / prev - 1) * 100 : NaN, rng: f.l > 0 ? (f.h / f.l - 1) * 100 : NaN }) : null;
+    return { day: d, wd, prev, sessions, full };
+  };
+  /* ringkas hasil sessionRecap banyak saham → daftar peringkat per sesi (id: s1 | s2 | full) */
+  E.rankRecap = (map, which, sectorOf) => {
+    const rows = [];
+    for (const code of Object.keys(map || {})) {
+      const r = map[code], x = which === 'full' ? r && r.full : r && r.sessions && r.sessions.find((q) => q.id === which);
+      if (x && E.isNum(x.pct) && x.has !== false) rows.push({ code, pct: x.pct, turn: x.turn || 0, v: x.v || 0, c: x.c, sector: sectorOf ? sectorOf(code) : '' });
+    }
+    const up = rows.slice().sort((a, b) => b.pct - a.pct), act = rows.slice().sort((a, b) => b.turn - a.turn);
+    const sec = {}; for (const r of rows) { const k = r.sector || '-'; (sec[k] = sec[k] || []).push(r.pct); }
+    const sectors = Object.entries(sec).map(([name, a]) => ({ name, n: a.length, avg: a.reduce((x, y) => x + y, 0) / a.length })).sort((a, b) => b.avg - a.avg);
+    return { n: rows.length, up: rows.filter((r) => r.pct > 0).length, dn: rows.filter((r) => r.pct < 0).length, gain: up.slice(0, 5), lose: up.filter((r) => r.pct < 0).slice(-5).reverse(), active: act.slice(0, 5), sectors };
+  };
 })();
 
 /* ===== core.js ===== */
@@ -6618,7 +6669,7 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
       <span class="rk2"><span class="num rkp">${px(r.price)}</span><span class="num ${tn(r.chg)}">${pct(r.chg)}</span>${isNum(sp) ? `<span class="rks">sejak rekomendasi <b class="num ${tn(sp)}">${pct(sp)}</b></span>` : ''}</span>
       <span class="rk3">${esc(r.v.s || '')}</span>${plan ? `<span class="rk4">${esc(plan)}</span>` : ''}${rc && rc.src ? `<span class="rk5">dari ${esc(rc.src)} · ${dayTxt(rc.at)}</span>` : ''}</button>`;
   };
-  const toolTiles = [['analyst', 'Analisis lengkap', '13 aspek + skor'], ['entry', 'Rencana beli', 'Zona, stop, target'], ['exit', 'Kapan jual', 'Tahan atau keluar'], ['risk', 'Hitung lot', 'Berapa yang dibeli'], ['scanner', 'Cari saham', 'Pindai sinyal'], ['news', 'Berita', 'Berita & aksi korporasi'], ['broker', 'Broker & asing', 'Isi manual'], ['pasar', 'Pasar', 'IHSG, kurs, emas']];
+  const toolTiles = [['analyst', 'Analisis lengkap', '13 aspek + skor'], ['entry', 'Rencana beli', 'Zona, stop, target'], ['exit', 'Kapan jual', 'Tahan atau keluar'], ['risk', 'Hitung lot', 'Berapa yang dibeli'], ['scanner', 'Cari saham', 'Pindai sinyal'], ['news', 'Berita', 'Berita & aksi korporasi'], ['broker', 'Broker & asing', 'Isi manual'], ['rekap', 'Rekap sesi', 'Sesi I & II'], ['pasar', 'Pasar', 'IHSG, kurs, emas']];
   U.rekomHome = (root) => {
     const rows = S.watch.map(evalCode); rows.forEach((r) => fillPx0(r.code, r.price));
     if (U.fundAutoKick) S.watch.slice(0, 12).forEach((c, i) => setTimeout(() => { if (U.route().split('/')[0] === 'home') U.fundAutoKick(c); }, 1500 * i));
@@ -6638,7 +6689,7 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
       ${nSim ? `<p class="fine">${nSim} saham masih berdata <b>simulasi</b> atau belum terambil; verdict baru muncul setelah harga asli masuk.</p>` : ''}
       ${bd.length ? `<section class="card"><div class="ch"><h3>Rapor pemberi rekomendasi</h3></div><div class="tw"><table class="tb"><thead><tr><th>Sumber</th><th class="num">Saham</th><th class="num">Rata-rata</th><th class="num">Untung</th></tr></thead><tbody>${bd.map((x) => `<tr><td>${esc(x.src)}</td><td class="num">${x.n}</td><td class="num ${tn(x.avg)}">${pct(x.avg)}</td><td class="num">${Math.round(x.win)}%</td></tr>`).join('')}</tbody></table></div><p class="fine">Hasil sejak harga rekomendasi dicatat; sampel kecil belum bisa dipakai menyimpulkan kualitas sumber.</p></section>` : ''}
       <section class="card"><div class="ch"><h3>Alat bantu</h3></div><div class="tools2">${toolTiles.map(([id, n, d]) => `<button class="tool" data-act="nav" data-to="${id}"><b>${esc(n)}</b><small>${esc(d)}</small></button>`).join('')}</div></section>
-      ${U.instr ? U.instr.homeCard() : ''}${L ? L.homeCard() + L.marketCard() : ''}
+      ${U.rekapCard ? U.rekapCard() : ''}${U.instr ? U.instr.homeCard() : ''}${L ? L.homeCard() + L.marketCard() : ''}
       <p class="disc">Alat bantu riset &amp; edukasi — <b>bukan rekomendasi investasi</b>. Verdict dihitung otomatis dari data yang tersedia dan bisa salah. Harga otomatis tertunda ±10–15 menit (Yahoo Finance, tidak resmi). Keputusan &amp; risiko ada pada Anda. <a href="tentang.html" target="_blank" rel="noopener">Tentang &amp; privasi</a></p>`;
   };
   U.act('rekom.fil', (el) => { U.ui.rkF = el.dataset.k; U.rerender(); });
@@ -6734,6 +6785,121 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
   const rr = U.rerender; U.rerender = function () { const r = rr.apply(this, arguments); try { bnav(); } catch (e) { /* abaikan */ } return r; };
   window.addEventListener('hashchange', () => { try { bnav(); } catch (e) { /* abaikan */ } });
   try { bnav(); } catch (e) { /* abaikan */ }
+})(UI);
+
+/* ===== rekap.js ===== */
+/* MEJA TRADING — klien REKAP SESI: IHSG (5 mnt) + saham semesta (15 mnt) → ringkasan Sesi I / Sesi II / seharian. Data Yahoo, tertunda. */
+(function (U) {
+  const L = U.live, { E, S } = U; if (!L || !L.i || !L._toIntra) return;
+  const { api, errOf } = L.i, st = L.st, WIB = 7 * 3600e3, DAY = 86400000, LS = 'mt.live.rk';
+  const R = (U.rekap = { day: null, ihsg: null, stocks: {}, at: 0, busy: false, prog: 0, tot: 0, err: '', next: 0, stAt: 0 });
+  const ok = () => L.supported && L.on() && st.avail === 'yes' && st.ver >= 2;
+  R.ok = ok;
+  const slim = (r) => !r ? null : { day: r.day, wd: r.wd, prev: r.prev, sessions: r.sessions.map((s) => ({ id: s.id, name: s.name, label: s.label, has: s.has, done: s.done, ref: s.ref, pct: s.pct, o: s.o, h: s.h, l: s.l, c: s.c, v: s.v, turn: s.turn, rng: s.rng, last: s.last })), full: r.full };
+  const save = () => { try { localStorage.setItem(LS, JSON.stringify({ day: R.day, at: R.at, stAt: R.stAt, ihsg: R.ihsg, stocks: R.stocks })); } catch (e) { try { localStorage.removeItem(LS); } catch (e2) { /* abaikan */ } } };
+  (() => { try { const j = JSON.parse(localStorage.getItem(LS) || 'null'); if (j && j.ihsg && E.isNum(j.day)) { R.day = j.day; R.at = j.at || 0; R.stAt = j.stAt || 0; R.ihsg = j.ihsg; R.stocks = j.stocks && typeof j.stocks === 'object' ? j.stocks : {}; } } catch (e) { /* abaikan */ } })();
+  const redraw = () => { try { const ae = document.activeElement; if (U.route().split('/')[0] === 'rekap' && !document.querySelector('.modal') && !(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) U.rerender(); else st.dirty = true; } catch (e) { st.dirty = true; } };
+  const need = (r) => { const e = new Error(r); e.code = r; return e; };
+
+  R.loadIhsg = async (force) => {
+    if (!ok() || R.busy && !force) return false; const now = Date.now(); if (!force && now < R.next) return false;
+    R.busy = true; R.err = '';
+    try {
+      const r = await api('intraday?y=' + encodeURIComponent('^JKSE') + '&interval=5m&range=5d', 25000);
+      if (!r.ok || !r.j || r.j.ok !== true) throw need((r.j && r.j.err) || 'http_' + r.status);
+      const it = r.j.items && r.j.items['^JKSE']; if (!it || it.ok === false) throw need((it && it.err) || 'no_data');
+      const bars = L._toIntra(it), rc = E.sessionRecap(bars); if (!rc) throw need('no_data');
+      if (R.day !== rc.day) { R.stocks = {}; R.stAt = 0; }
+      R.day = rc.day; R.ihsg = slim(rc); R.at = Date.now(); save();
+    } catch (e) { R.err = (e && e.code) || errOf(e); }
+    finally { R.busy = false; R.next = Date.now() + (R.err ? 120 : 240) * 1000; redraw(); }
+    return !R.err;
+  };
+  R.loadStocks = async (force) => {
+    if (!ok() || R.busy) return false; if (!R.ihsg) { await R.loadIhsg(true); if (!R.ihsg) return false; }
+    if (!force && R.stAt && Date.now() - R.stAt < 300e3) return true;
+    const codes = (E.UNIVERSE || []).map((u) => u[0]); R.busy = true; R.err = ''; R.tot = Math.ceil(codes.length / 3); R.prog = 0; redraw();
+    const next = {}; let got = 0;
+    try {
+      for (let i = 0; i < codes.length; i += 3) {
+        const part = codes.slice(i, i + 3);
+        try {
+          const r = await api('intraday?s=' + encodeURIComponent(part.join(',')) + '&interval=15m&range=5d', 25000);
+          if (r.ok && r.j && r.j.ok === true) for (const c of part) { const it = r.j.items && r.j.items[c]; if (!it || it.ok === false) continue; const rc = E.sessionRecap(L._toIntra(it), R.day); if (rc) { next[c] = slim(rc); got++; } }
+          else if (r.j && r.j.err === 'rate_limited') { R.err = 'rate_limited'; break; }
+        } catch (e) { /* lanjut ke kelompok berikut */ }
+        R.prog++; if (R.prog % 2 === 0) redraw();
+      }
+      if (got) { R.stocks = next; R.stAt = Date.now(); save(); } else if (!R.err) R.err = 'no_data';
+    } finally { R.busy = false; redraw(); }
+    return got > 0;
+  };
+  const prevTick = L.instrTick;
+  L.instrTick = () => { if (prevTick) prevTick(); try { const rt = U.route().split('/')[0]; if ((rt === 'home' || rt === 'rekap') && ok() && !R.busy && !document.hidden && Date.now() >= R.next && (U.market().tone !== 'off' || !R.ihsg || Date.now() - R.at > 1800e3)) R.loadIhsg(); } catch (e) { /* abaikan */ } };
+})(UI);
+
+/* ===== mods9.js ===== */
+/* MEJA TRADING — REKAP SESI: ringkasan Sesi I / Sesi II seperti rekap pasar di aplikasi sekuritas (tanpa data asing/broker). */
+(function (U) {
+  const R = U.rekap; if (!R) return;
+  const { E, S, $, esc } = U, isNum = E.isNum, WIB = 7 * 3600e3, COLOR = '#B4530A', IH = E.instr('IHSG');
+  const tn = (x) => (!isNum(x) || x === 0 ? 'flat' : x > 0 ? 'up' : 'down'), P = (x, d = 2) => (isNum(x) ? E.instrPct(x, d) : '–'), I = (x) => (isNum(x) ? E.instrFmt(IH, x) : '–');
+  const big = (x) => { if (!isNum(x) || x <= 0) return '–'; const a = [[1e12, 'T'], [1e9, 'M'], [1e6, 'jt']]; for (const [d, u] of a) if (x >= d) return (x / d).toFixed(2).replace('.', ',') + ' ' + u; return Math.round(x).toLocaleString('id-ID'); };
+  const rp = (x) => (isNum(x) && x > 0 ? 'Rp ' + big(x) : '–');
+  const hm = (t) => E.hm(t), dayTxt = (t) => E.fmtDate(t);
+  const hdr = (extra) => `<div class="mh" style="--c:${COLOR}"><button class="back" data-act="nav" data-to="home" aria-label="Kembali">‹</button><h2>REKAP SESI</h2>${extra || ''}</div>`;
+  const stat = (s) => (!s || !s.has ? ['Belum mulai', 'flat'] : s.done ? ['Selesai', 'ok'] : ['Berjalan', 'warn']);
+  const refTxt = (id) => (id === 's2' ? 'dari penutupan Sesi I' : 'dari penutupan kemarin');
+
+  const sesBox = (s, title) => {
+    const [t, tone] = stat(s);
+    if (!s || !s.has) return `<div class="ses"><div class="ch"><h3>${esc(title)}</h3><span class="chip ${tone}">${t}</span></div><p class="mu">Belum ada data untuk sesi ini${s && s.label ? ' (' + esc(s.label) + ' WIB)' : ''}.</p></div>`;
+    return `<div class="ses"><div class="ch"><h3>${esc(title)} <small class="mu">${esc(s.label || '')} WIB</small></h3><span class="chip ${tone}">${t}</span></div>
+      <div class="pbig"><b class="num">${I(s.c)}</b> <span class="pc ${tn(s.pct)}">${P(s.pct)}</span> <span class="mu">${refTxt(s.id)}</span></div>
+      <div class="stats"><div><b class="num">${I(s.o)}</b><small>buka</small></div><div><b class="num up">${I(s.h)}</b><small>tertinggi</small></div><div><b class="num down">${I(s.l)}</b><small>terendah</small></div><div><b class="num">${isNum(s.rng) ? P(s.rng, 2).replace('+', '') : '–'}</b><small>rentang</small></div></div></div>`;
+  };
+  const list = (rows, kind) => rows.length ? rows.map((r) => `<div class="mvr"><b>${esc(r.code)}</b>${kind === 'act' ? `<span class="mu">${rp(r.turn)}</span>` : ''}<span class="num ${tn(r.pct)}">${P(r.pct)}</span></div>`).join('') : '<p class="fine">–</p>';
+
+  const render = (root) => {
+    const ih = R.ihsg, ses = U.ui.rkS || (ih && ih.sessions[1] && ih.sessions[1].has ? 's2' : 's1'), tabs = [['s1', 'Sesi I'], ['s2', 'Sesi II'], ['full', 'Seharian']];
+    const sub = (rc) => (ses === 'full' ? rc && rc.full : rc && rc.sessions.find((x) => x.id === ses));
+    const cur = sub(ih), rk = Object.keys(R.stocks).length ? E.rankRecap(R.stocks, ses, U.sectorOf) : null;
+    let body;
+    if (!R.ok()) body = U.empty(R.legacyMsg || 'Rekap sesi butuh data otomatis (perantara data v2+). Aktifkan di Pengaturan atau buka dari alamat Vercel Anda.');
+    else if (!ih) body = R.busy ? U.empty('Mengambil data IHSG…') : U.empty(R.err ? 'Gagal mengambil data: ' + esc(U.live.i.errText(R.err)) : 'Belum ada data.', '<button class="btn" data-act="rekap.load">Coba lagi</button>');
+    else {
+      const sBox = ses === 'full' ? (ih.full ? sesBox(Object.assign({ has: true, done: ih.sessions.every((x) => x.done), id: 'full', label: '' }, ih.full), 'IHSG seharian') : '') : sesBox(cur, 'IHSG ' + (ses === 's1' ? 'Sesi I' : 'Sesi II'));
+      body = `<section class="card">${sBox}<p class="fine">Volume IHSG: ${cur && isNum(cur.v) && cur.v > 0 ? big(cur.v) + ' lembar' : '–'} (data Yahoo, perkiraan).</p></section>
+        <section class="card"><div class="ch"><h3>Saham semesta</h3>${R.busy && R.tot ? `<span class="chip warn">memuat ${R.prog}/${R.tot}</span>` : '<button class="btn sm" data-act="rekap.stocks">Muat ulang</button>'}</div>
+        ${rk && rk.n ? `<p class="mu">Dari ${rk.n} saham: naik <b class="up">${rk.up}</b> · turun <b class="down">${rk.dn}</b> · datar ${rk.n - rk.up - rk.dn}. Perubahan ${ses === 's2' ? 'selama Sesi II (dari penutupan Sesi I)' : ses === 's1' ? 'sejak penutupan kemarin sampai akhir Sesi I' : 'seharian dari penutupan kemarin'}.</p>
+          <div class="grid2 mv"><div><h4>Penguat</h4>${list(rk.gain)}</div><div><h4>Pelemah</h4>${list(rk.lose)}</div></div>
+          <h4 class="ph">Paling ramai (perkiraan nilai transaksi)</h4><div>${list(rk.active, 'act')}</div>
+          <h4 class="ph">Sektor</h4><div class="heat">${rk.sectors.map((x) => `<div class="hm ${tn(x.avg)}" style="--a:${Math.min(1, Math.abs(x.avg) / 2).toFixed(2)}"><b>${esc(x.name)}</b><span class="num">${P(x.avg)}</span><small>${x.n} saham</small></div>`).join('')}</div>`
+          : R.busy ? '<p class="mu">Mengambil data saham…</p>' : `<p class="mu">${R.err ? 'Gagal: ' + esc(U.live.i.errText(R.err)) : 'Belum dimuat.'}</p>`}</section>`;
+    }
+    root.innerHTML = `${hdr(`<button class="btn sm" data-act="rekap.load">Segarkan</button>`)}
+      <p class="mu">${ih ? `Rekap ${dayTxt(ih.day)} · diperbarui ${hm(R.at + WIB)} WIB` : ''} · tertunda ±10–15 menit, Yahoo Finance (tidak resmi). Jam WIB. Data asing &amp; broker tidak tersedia gratis — isi manual di BROKER.</p>
+      <div class="seg" role="tablist">${tabs.map(([k, l]) => `<button class="${k === ses ? 'on' : ''}" data-act="rekap.tab" data-k="${k}">${l}</button>`).join('')}</div>${body}
+      <section class="card"><div class="row wrap"><button class="btn sm" data-act="rekap.prompt"${ih ? '' : ' disabled'}>Salin rekap untuk Claude</button></div></section>
+      <p class="disc">Alat bantu riset &amp; edukasi — <b>bukan rekomendasi investasi</b>. Rekap dihitung dari bar 5/15 menit; bisa berbeda tipis dari angka resmi BEI.</p>`;
+    if (R.ok() && !R.busy) { if (!ih || Date.now() - R.at > 300e3) R.loadIhsg(true); else if (!R.stAt || Date.now() - R.stAt > 600e3) R.loadStocks(); }
+  };
+  U.MOD('rekap', { name: 'REKAP SESI', color: COLOR, render });
+  U.rekapCard = () => {
+    if (!U.live || !U.live.supported) return '';
+    const ih = R.ihsg, row = (s) => (s && s.has ? `<tr data-act="nav" data-to="rekap"><td><b>${esc(s.name)}</b> <small class="mu">${esc(s.label)}</small></td><td class="num">${I(s.c)}</td><td class="num ${tn(s.pct)}">${P(s.pct)}</td></tr>` : `<tr data-act="nav" data-to="rekap"><td><b>${esc(s ? s.name : '')}</b></td><td colspan="2" class="mu">belum mulai</td></tr>`);
+    return `<section class="card"><div class="ch"><h3>Rekap sesi IHSG</h3><button class="btn sm" data-act="nav" data-to="rekap">Buka rekap</button></div>${ih ? `<div class="tw"><table class="tb tap"><tbody>${ih.sessions.map(row).join('')}</tbody></table></div><p class="fine">${dayTxt(ih.day)} · ${hm(R.at + WIB)} WIB · Yahoo, tertunda.</p>` : '<p class="mu">Ketuk "Buka rekap" untuk memuat Sesi I &amp; Sesi II.</p>'}</section>`;
+  };
+  U.act('rekap.tab', (el) => { U.ui.rkS = el.dataset.k; U.rerender(); });
+  U.act('rekap.load', async () => { await R.loadIhsg(true); R.stAt = 0; R.loadStocks(true); });
+  U.act('rekap.stocks', () => R.loadStocks(true));
+  U.act('rekap.prompt', () => {
+    const ih = R.ihsg; if (!ih) return; const ses = U.ui.rkS || 's1', cur = ses === 'full' ? ih.full : ih.sessions.find((x) => x.id === ses), rk = Object.keys(R.stocks).length ? E.rankRecap(R.stocks, ses, U.sectorOf) : null, nm = ses === 's1' ? 'Sesi I' : ses === 's2' ? 'Sesi II' : 'seharian';
+    const L = [`Tolong bantu baca rekap pasar saham Indonesia (BEI) ${nm}, ${dayTxt(ih.day)} (jam WIB). Jawab Bahasa Indonesia sederhana.`, `IHSG ${nm}: buka ${I(cur && cur.o)}, tertinggi ${I(cur && cur.h)}, terendah ${I(cur && cur.l)}, tutup ${I(cur && cur.c)} (${P(cur && cur.pct)}).`];
+    if (rk && rk.n) L.push(`Dari ${rk.n} saham semesta: naik ${rk.up}, turun ${rk.dn}.`, 'Penguat: ' + rk.gain.map((r) => `${r.code} ${P(r.pct)}`).join(', '), 'Pelemah: ' + rk.lose.map((r) => `${r.code} ${P(r.pct)}`).join(', '), 'Paling ramai: ' + rk.active.map((r) => r.code).join(', '), 'Sektor: ' + rk.sectors.map((x) => `${x.name} ${P(x.avg)}`).join(', '));
+    L.push('Data: Yahoo Finance (tertunda ±10–15 menit, tidak resmi); tanpa data asing/broker. Tugas: (1) rangkum arah pasar, (2) apa yang mendorong penguat/pelemah, (3) hal yang perlu diwaspadai di sesi berikutnya. Jangan memberi kepastian; sebutkan batas data.');
+    U.copy(L.join('\n'), 'Rekap tersalin — tempel di Claude');
+  });
 })(UI);
 
 window.MT = MT; window.UI = UI;
