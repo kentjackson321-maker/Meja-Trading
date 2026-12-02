@@ -6651,7 +6651,20 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
     else if (tot >= 62) v = Object.assign({}, VD.watch, { s: 'Skor bagus, tapi belum ada titik masuk yang rapi. Pantau.' });
     else v = Object.assign({}, VD.watch, { s: 'Skor menengah — belum cukup kuat untuk dibeli sekarang.' });
     if (cov < 60 && v.k !== 'buy') v.s += ` Keyakinan ${sc.conf.toLowerCase()} (data baru ${Math.round(cov)}% lengkap).`;
-    r.v = v; return r;
+    r.v = v; r.rule = ruleOf(r, tot, cov, tech, cat, b); return r;
+  };
+  /* alasan status: kriteria yang dipakai verdict, lengkap dengan nilai & hasilnya */
+  const ruleOf = (r, tot, cov, tech, cat, b) => {
+    const minRR = S.set.minRR || 1.5, c = [], hit = (ok, t) => c.push([ok, t]);
+    hit(tot >= 60, `Skor keseluruhan ${F.n0(tot)}/100 (syarat layak dicicil ≥ 60; di bawah 45 = hindari)`);
+    hit(!(/Avoid|Overvalued/.test(cat || '')) && tot >= 45, cat ? `Kategori: ${cat}` : 'Tidak masuk kategori hindari');
+    if (b && b.valid) hit(b.status === 'in', b.status === 'in' ? `Harga ${px(r.price)} ada di zona beli ${px(b.zone[0])}–${px(b.zone[1])}` : b.status === 'late' ? `Harga ${px(r.price)} sudah di atas zona beli ${px(b.zone[0])}–${px(b.zone[1])} (terlambat masuk)` : `Harga ${px(r.price)} belum turun ke zona beli ${px(b.zone[0])}–${px(b.zone[1])}`);
+    else hit(false, 'Belum ada setup beli yang rapi (zona, stop, dan target belum terbentuk)');
+    if (b && b.valid && isNum(b.rr)) hit(b.rr >= minRR, `Untung:rugi ${F.n1(b.rr)} : 1 (minimal ${F.n1(minRR)} : 1)`);
+    if (isNum(tech)) hit(tech >= 45, `Skor teknikal (tren, momentum, volume) ${F.n0(tech)}/100 (minimal 45)`);
+    hit(cov >= 60, `Kelengkapan data ${F.n0(cov)}% (minimal 60% agar bisa disebut "layak dicicil"; kurang dari itu paling tinggi "teknikal bagus")`);
+    const k = r.v.k, nx = k === 'buy' && r.v.t === 'LAYAK DICICIL' ? 'Semua syarat utama terpenuhi. Tetap cicil 2–3 tahap dan patuhi stop loss.' : r.v.t === 'TEKNIKAL BAGUS' ? 'Teknikal & posisi harga sudah memenuhi syarat. Agar naik menjadi "layak dicicil", lengkapi data fundamental/asing/broker sampai ≥ 60%.' : k === 'wait' ? 'Skor sudah cukup. Yang kurang: harga belum masuk zona beli. Tunggu harga turun ke zona.' : k === 'late' ? 'Harga sudah meninggalkan zona beli. Tunggu koreksi/retest, jangan dikejar.' : k === 'avoid' ? 'Skor atau kategorinya terlalu lemah. Tidak ada setup yang layak sampai kondisinya membaik.' : 'Skor belum cukup tinggi atau belum ada titik masuk. Pantau sampai skor naik dan harga masuk zona.';
+    return { c, nx };
   };
 
   /* ---------- catatan rekomendasi ---------- */
@@ -6740,6 +6753,9 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
         <div class="stats"><div><b>${px(b.zone[0])}–${px(b.zone[1])}</b><small>zona beli</small></div><div><b class="down">${px(b.stop)}</b><small>stop loss (${F.n1(b.riskPct)}%)</small></div><div><b class="up">${px(b.targets[0].px)}</b><small>target 1 (+${F.n1(b.targets[0].pct)}%)</small></div>${b.targets[1] ? `<div><b class="up">${px(b.targets[1].px)}</b><small>target 2 (+${F.n1(b.targets[1].pct)}%)</small></div>` : ''}</div>
         <p class="mu">Setup: ${esc(b.name)}. Untung:rugi ± ${F.n1(b.rr)} : 1. Cicil beli 2–3 tahap di zona, jual sebagian di target 1. Bila harga menyentuh stop, keluar — jangan menunggu.</p>
         <div class="row"><input class="in sm" data-bind="rkCap" value="${esc(U.ui.rkCap == null ? S.set.capital : U.ui.rkCap)}" inputmode="numeric" aria-label="Modal"><span class="mu">modal (Rp) · risiko ${S.set.riskPct}% per saham</span></div>${lotLine(b)}</section>` : r.plan && r.plan.need ? `<section class="card"><p class="mu">${esc(r.plan.need)}</p></section>` : ''}
+      ${r.rule ? `<section class="card"><div class="ch"><h3>Kenapa statusnya "${esc(r.v.t)}"?</h3></div>
+        <ul class="cl">${r.rule.c.map(([ok, t]) => `<li class="${ok ? 'ok' : 'no'}"><span>${ok ? '✓' : '✗'}</span>${esc(t)}</li>`).join('')}</ul>
+        <p><b>Kesimpulan:</b> ${esc(r.rule.nx)}</p></section>` : ''}
       ${r.sc ? `<section class="card"><div class="ch"><h3>Kenapa begini?</h3><span class="chip">skor ${F.n0(r.sc.total)}/100</span></div>
         ${r.why.length ? `<p><b class="up">Yang mendukung:</b> ${esc(r.why.join(' · '))}</p>` : ''}${r.risks.length ? `<p><b class="down">Yang melemahkan:</b> ${esc(r.risks.join(' · '))}</p>` : ''}
         ${cs.length ? `<ul class="cl">${cs.map(([ok, t]) => `<li class="${ok ? 'ok' : 'no'}"><span>${ok ? '✓' : '✗'}</span>${esc(t)}</li>`).join('')}</ul>` : ''}
