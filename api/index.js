@@ -24,7 +24,7 @@
  *
  * Catatan jujur: Yahoo Finance tidak resmi (tanpa jaminan), data BEI di sana tertunda. Tidak ada kunci/rahasia.
  */
-const VERSION = 6;
+const VERSION = 7;
 // Situs yang diizinkan memanggil perantara ini, mis. ['https://situs-saya.akun.workers.dev'] (tanpa garis miring di akhir). Kosong = semua.
 const ALLOWED_ORIGINS = [];
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
@@ -49,6 +49,11 @@ const safeJson = async (r) => { try { return await r.json(); } catch (e) { retur
 const num = (x) => (typeof x === 'number' && isFinite(x) ? x : null);
 
 /* ---------- Yahoo Finance ---------- */
+function evList(o, k) { // peristiwa Yahoo {ts:{date,amount}} -> [[detik, nilai]] terurut, maks 40
+  if (!o || typeof o !== 'object') return []; const out = [];
+  for (const v of Object.values(o)) { const t = num(v && v.date), a = k === 'amount' ? num(v && v.amount) : (v && typeof v.splitRatio === 'string' ? v.splitRatio : null); if (t != null && a != null) out.push([t, a]); }
+  return out.sort((a, b) => a[0] - b[0]).slice(-40);
+}
 function parseChart(j) {
   const c = j && j.chart; if (!c) return { err: 'format' };
   if (c.error) { const d = String(c.error.description || c.error.code || ''); return { err: /not found|delisted|no data/i.test(d) ? 'not_found' : 'upstream', msg: d.slice(0, 120) }; }
@@ -59,7 +64,8 @@ function parseChart(j) {
   return {
     sym: String(m.symbol || ''), name: String(m.longName || m.shortName || '').slice(0, 80), ccy: String(m.currency || ''), tz: String(m.exchangeTimezoneName || ''),
     last: { px: num(m.regularMarketPrice), hi: num(m.regularMarketDayHigh), lo: num(m.regularMarketDayLow), vol: num(m.regularMarketVolume), t: num(m.regularMarketTime), pc: num(m.previousClose), cpc: num(m.chartPreviousClose) },
-    ts, o: q.open || [], h: q.high || [], l: q.low || [], c: q.close, v: q.volume || []
+    ts, o: q.open || [], h: q.high || [], l: q.low || [], c: q.close, v: q.volume || [],
+    divs: evList(r.events && r.events.dividends, 'amount'), splits: evList(r.events && r.events.splits, 'splitRatio')
   };
 }
 async function yahooChart(sym, interval, range) {
@@ -277,6 +283,15 @@ async function handle(route, request, url, ctx) {
       return { res: json({ ok: true, v: VERSION, t: Date.now(), range, items }), cacheable: vals.some((x) => x.ok) && !vals.some((x) => x.err === 'rate_limited' || x.err === 'timeout') };
     });
   }
+  if (route === 'cal') { // riwayat dividen & split (sampai 5 tahun) untuk kalender
+    const k = codesOf(url, 5); if (k.error) return k.error;
+    return withCache(url, ctx, 6 * 3600, async () => {
+      const items = {};
+      await Promise.all(k.codes.map(async (c) => { const p = await yahooChart(k.raw ? c : symOf(c), '1d', '5y'); items[c] = p.err ? { ok: false, err: p.err } : { ok: true, divs: p.divs || [], splits: p.splits || [], last: p.last && p.last.px, ccy: p.ccy }; }));
+      const vals = Object.values(items);
+      return { res: json({ ok: true, v: VERSION, t: Date.now(), items }), cacheable: vals.some((x) => x.ok) && !vals.some((x) => x.err === 'rate_limited' || x.err === 'timeout') };
+    });
+  }
   if (route === 'intraday') {
     const iv = url.searchParams.get('interval') || '5m', range = url.searchParams.get('range') || '5d';
     if (!I_ALLOWED[iv] || !I_ALLOWED[iv].includes(range)) return json({ ok: false, err: 'interval_atau_range_tidak_valid' }, 400);
@@ -369,7 +384,7 @@ const WORKER = {
       if (!same && !list.includes(origin)) return json({ ok: false, err: 'forbidden', why: origin ? 'asal_tidak_diizinkan' : 'tanpa_asal', origin: origin.slice(0, 120) }, 403, { vary: 'origin' });
     }
     try {
-      if (route === '') return json({ ok: true, v: VERSION, service: 'Meja Trading BEI - perantara data', routes: ['ping', 'health', 'daily', 'intraday', 'quotes', 'fund', 'news', 'raw'], terbatas: restricted });
+      if (route === '') return json({ ok: true, v: VERSION, service: 'Meja Trading BEI - perantara data', routes: ['ping', 'health', 'daily', 'intraday', 'quotes', 'fund', 'cal', 'news', 'raw'], terbatas: restricted });
       const res = await handle(route, request, url, ctx || { waitUntil() {} });
       if (restricted && origin && list.includes(origin)) { const r2 = new Response(res.body, res); r2.headers.set('access-control-allow-origin', origin); r2.headers.append('vary', 'origin'); return r2; }
       return res;
@@ -379,7 +394,7 @@ const WORKER = {
 };
 
 /* ===== Adapter Vercel (Node.js Function): memetakan (req, res) Node ke handler Worker di atas ===== */
-const CACHE_S = { daily: (u) => (u.searchParams.get('range') === '5d' ? 30 : 600), quotes: () => 45, fund: () => 21600, intraday: () => 60, news: () => 120, raw: () => 300 };
+const CACHE_S = { daily: (u) => (u.searchParams.get('range') === '5d' ? 30 : 600), quotes: () => 45, fund: () => 21600, cal: () => 21600, intraday: () => 60, news: () => 120, raw: () => 300 };
 export default async function handler(req, res) {
   try {
     const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim(), host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
