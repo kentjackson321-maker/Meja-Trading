@@ -395,20 +395,26 @@ const WORKER = {
 
 /* ===== Adapter Vercel (Node.js Function): memetakan (req, res) Node ke handler Worker di atas ===== */
 const CACHE_S = { daily: (u) => (u.searchParams.get('range') === '5d' ? 30 : 600), quotes: () => 45, fund: () => 21600, cal: () => 21600, intraday: () => 60, news: () => 120, raw: () => 300 };
+import { config as authConfig, verify as authVerify } from '../lib/auth.js';
+const MEM = new Map(); // cache memori per instance (CDN publik DIMATIKAN karena semua data wajib login)
 export default async function handler(req, res) {
   try {
+    if (!authConfig().ok) { res.statusCode = 503; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end('{"ok":false,"err":"auth_belum_diatur"}'); return; }
+    if (!authVerify(req.headers.cookie)) { res.statusCode = 401; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end('{"ok":false,"err":"auth"}'); return; }
     const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim(), host = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
     const u0 = new URL(req.url, proto + '://' + host), r = u0.searchParams.get('r') || ''; u0.searchParams.delete('r');
     const route = r.replace(/^\/+|\/+$/g, '');
     const url = new URL(proto + '://' + host + '/api/' + route + u0.search);
     const headers = new Headers(); for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v);
+    const mkey = req.method === 'GET' ? url.pathname + url.search : '', hit = mkey && MEM.get(mkey);
+    if (hit && hit.exp > Date.now()) { res.statusCode = 200; for (const [k, v] of hit.h) res.setHeader(k, v); res.setHeader('cache-control', 'private, no-store'); res.setHeader('x-mem', 'hit'); res.end(hit.body); return; }
     const response = await WORKER.fetch(new Request(url, { method: req.method, headers }), { ALLOWED_ORIGINS: url.origin }, { waitUntil() {} });
     const body = Buffer.from(await response.arrayBuffer());
     res.statusCode = response.status; response.headers.forEach((v, k) => res.setHeader(k, v));
     const ttl = CACHE_S[route] && CACHE_S[route](url); let good = false;
     if (ttl && response.status === 200 && req.method === 'GET') { try { const j = JSON.parse(body.toString('utf8')); const vals = j && j.items && !Array.isArray(j.items) ? Object.values(j.items) : null; good = !!j && j.ok === true && (vals ? vals.some((x) => x && x.ok) && !vals.some((x) => x && (x.err === 'rate_limited' || x.err === 'timeout')) : Array.isArray(j.items) ? j.items.length > 0 : true); } catch (e) { good = route === 'raw'; } }
-    if (good) res.setHeader('cache-control', 'public, max-age=0, s-maxage=' + ttl + ', stale-while-revalidate=' + ttl * 2);
-    else res.setHeader('cache-control', 'no-store');
+    res.setHeader('cache-control', 'private, no-store');
+    if (good && mkey) { if (MEM.size > 150) MEM.delete(MEM.keys().next().value); const hh = []; response.headers.forEach((v, k) => { if (!/^(cache-control|set-cookie|content-length|content-encoding)$/i.test(k)) hh.push([k, v]); }); MEM.set(mkey, { exp: Date.now() + ttl * 1000, h: hh, body }); }
     res.end(req.method === 'HEAD' ? undefined : body);
   } catch (e) { res.statusCode = 500; res.setHeader('content-type', 'application/json; charset=utf-8'); res.setHeader('cache-control', 'no-store'); res.end(JSON.stringify({ ok: false, err: 'internal', msg: String((e && e.message) || e).slice(0, 120) })); }
 }

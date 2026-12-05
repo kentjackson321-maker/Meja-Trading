@@ -1,0 +1,3 @@
+# Meja Trading BEI — situs pribadi.
+User-agent: *
+Disallow: /

@@ -2,9 +2,14 @@
   "framework": null,
   "buildCommand": null,
   "installCommand": null,
+  "outputDirectory": "public",
   "functions": {
     "api/index.js": {
       "maxDuration": 30
+    },
+    "api/app.js": {
+      "maxDuration": 15,
+      "includeFiles": "site/**"
     }
   },
   "rewrites": [
@@ -13,8 +18,16 @@
       "destination": "/api/index"
     },
     {
+      "source": "/api/auth/:action",
+      "destination": "/api/app?auth=:action"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/index?r=:path*"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/api/app?p=:path*"
     }
   ],
   "headers": [
