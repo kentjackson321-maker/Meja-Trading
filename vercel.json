@@ -26,6 +26,10 @@
       "destination": "/api/index?r=:path*"
     },
     {
+      "source": "/",
+      "destination": "/api/app?p="
+    },
+    {
       "source": "/:path*",
       "destination": "/api/app?p=:path*"
     }
