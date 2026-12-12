@@ -2812,7 +2812,7 @@ const MT = (function () {
 })();
 
 /* ===== engine3.js ===== */
-/* MEJA TRADING — mesin bagian 3: berita, broker, foreign flow, fundamental & valuasi, skor 13 aspek, risiko, red team, paket data/prompt. */
+/* MEJA TRADING — mesin bagian 3: berita, broker, foreign flow, fundamental & valuasi, skor 16 aspek, risiko, red team, paket data/prompt. */
 (function () {
   const E = MT;
   const { isNum, sum, mean, clamp } = E;
@@ -3097,13 +3097,13 @@ const MT = (function () {
     return out;
   };
 
-  /* ================= SKOR 13 ASPEK (Bagian 25) ================= */
-  E.ASPECTS = [['BQ', 'Business Quality'], ['FUND', 'Fundamental'], ['EQ', 'Earnings Quality'], ['FH', 'Financial Health'], ['VAL', 'Valuation'], ['GOV', 'Management & Governance'], ['FF', 'Foreign Flow'], ['BR', 'Broker Activity'], ['TECH', 'Technical Structure'], ['LIQ', 'Liquidity'], ['IND', 'Industry Outlook'], ['NEWS', 'News & Catalyst'], ['RISK', 'Risk Profile']];
-  const WK = ['BQ', 'FUND', 'EQ', 'FH', 'VAL', 'GOV', 'FF', 'BR', 'TECH', 'LIQ', 'IND', 'NEWS', 'RISK'], wo = (a) => Object.fromEntries(WK.map((k, i) => [k, a[i]]));
-  E.WEIGHTS = { investasi: wo([12, 12, 10, 10, 14, 8, 4, 3, 4, 5, 7, 4, 7]), position: wo([9, 10, 8, 8, 11, 6, 8, 6, 10, 5, 6, 6, 7]), swing: wo([3, 4, 3, 4, 4, 3, 12, 12, 22, 8, 4, 9, 12]), trading: wo([1, 2, 1, 2, 2, 2, 12, 14, 28, 14, 0, 10, 12]) };
+  /* ================= SKOR 16 ASPEK (Bagian 25) ================= */
+  E.ASPECTS = [['BQ', 'Business Quality'], ['FUND', 'Fundamental'], ['EQ', 'Earnings Quality'], ['FH', 'Financial Health'], ['VAL', 'Valuation'], ['GOV', 'Management & Governance'], ['FF', 'Foreign Flow'], ['BR', 'Broker Activity'], ['TECH', 'Technical Structure'], ['LIQ', 'Liquidity'], ['IND', 'Industry Outlook'], ['NEWS', 'News & Catalyst'], ['RISK', 'Risk Profile'], ['MKT', 'Market Regime'], ['RS', 'Relative Strength'], ['EVT', 'Event Calendar']];
+  const WK = ['BQ', 'FUND', 'EQ', 'FH', 'VAL', 'GOV', 'FF', 'BR', 'TECH', 'LIQ', 'IND', 'NEWS', 'RISK', 'MKT', 'RS', 'EVT'], wo = (a) => { const t = a.reduce((x, y) => x + y, 0); return Object.fromEntries(WK.map((k, i) => [k, a[i] * 100 / t])); };
+  E.WEIGHTS = { investasi: wo([12, 12, 10, 10, 14, 8, 4, 3, 4, 5, 7, 4, 7, 3, 2, 1]), position: wo([9, 10, 8, 8, 11, 6, 8, 6, 10, 5, 6, 6, 7, 5, 6, 2]), swing: wo([3, 4, 3, 4, 4, 3, 12, 12, 22, 8, 4, 9, 12, 7, 9, 3]), trading: wo([1, 2, 1, 2, 2, 2, 12, 14, 28, 14, 0, 10, 12, 8, 10, 3]) };
   E.GOALS = { trading: 'Trading', swing: 'Swing', position: 'Position / evaluasi', investasi: 'Investasi jangka panjang' };
   E.SECTOR_MULT = { Komoditas: { IND: 1.6, RISK: 1.2 }, Bank: { FH: 1.3, GOV: 1.2, VAL: 1.1 }, Teknologi: { BQ: 1.2, FH: 1.3, VAL: 0.8 }, Properti: { FH: 1.2, IND: 1.3 } };
-  E.weightsFor = (goal, sector) => { const W = Object.assign({}, E.WEIGHTS[goal] || E.WEIGHTS.swing), M = E.SECTOR_MULT[sector] || {}; for (const k in M) W[k] *= M[k]; const t = sum(Object.values(W)); for (const k in W) W[k] = W[k] / t * 100; return W; };
+  E.weightsFor = (goal, sector) => { const W = Object.assign({}, E.WEIGHTS[goal] || E.WEIGHTS.swing), M = E.SECTOR_MULT[sector] || {}; for (const k in M) W[k] *= M[k]; const LM = E.LEARN && E.LEARN.on !== false ? E.LEARN.mult : null; if (LM) for (const k in LM) if (W[k] > 0 && LM[k] > 0) W[k] *= LM[k]; const t = sum(Object.values(W)); for (const k in W) W[k] = W[k] / t * 100; return W; };
   const totalFor = (scores, goal, sector) => { const W = E.weightsFor(goal, sector), a = WK.filter((k) => isNum(scores[k]) && W[k] > 0), wa = sum(a.map((k) => W[k])); return { total: wa ? sum(a.map((k) => W[k] * scores[k])) / wa : NaN, coverage: wa }; };
   E.scoreAspects = (scores, goal = 'swing', sector = '') => {
     const W = E.weightsFor(goal, sector), { total, coverage } = totalFor(scores, goal, sector);
@@ -3185,6 +3185,9 @@ const MT = (function () {
         if (tot > 0) { const ur = up / tot; S.FF = clamp(50 + (L.obv > L.obvMA ? 10 : -10) + (ur - 0.5) * 60, 35, 65); c.autoAsp.FF = `proksi dari harga & volume (${Math.round(ur * 100)}% volume 20 hari terjadi saat harga naik, OBV ${L.obv > L.obvMA ? 'di atas' : 'di bawah'} rata-ratanya) — BUKAN data jual-beli asing sebenarnya`; } }
       if (!isNum(S.BR)) { const L = A.last || {}, a = A.adl, vw = L.vwap; if (a && a.length > 21 && isNum(vw)) { const sl = a[a.length - 1] - a[a.length - 21], up = sl > 0, ab = L.c > vw; S.BR = clamp(50 + (up ? 10 : -10) + (ab ? 8 : -8), 35, 65); c.autoAsp.BR = `proksi dari akumulasi/distribusi harga-volume (${up ? 'naik' : 'turun'} 20 hari) dan posisi terhadap VWAP (${ab ? 'di atas' : 'di bawah'}) — BUKAN broker summary sebenarnya`; } }
     }
+    if (c.mkt && isNum(c.mkt.score)) { S.MKT = c.mkt.score; (c.calcAsp = c.calcAsp || {}).MKT = c.mkt.why; }
+    if (c.rs && isNum(c.rs.score)) { S.RS = c.rs.score; (c.calcAsp = c.calcAsp || {}).RS = c.rs.why; }
+    if (c.evt && isNum(c.evt.score)) { S.EVT = c.evt.score; (c.calcAsp = c.calcAsp || {}).EVT = c.evt.why; }
     for (const k in S) if (!isNum(S[k])) delete S[k];
     return S;
   };
@@ -3648,6 +3651,120 @@ const MT = (function () {
   };
 })();
 
+/* ===== engine6.js ===== */
+/* MEJA TRADING — mesin bagian 6: aspek baru (rezim pasar, kekuatan relatif), penilaian hasil prediksi, uji ulang historis (backtest),
+   korelasi skor→hasil (IC) dan kalibrasi bobot. Murni (tanpa DOM) agar bisa diuji. Edukasi, bukan rekomendasi investasi.
+   Prinsip belajar: bobot HANYA bergeser bila (1) sampel cukup, (2) hubungan signifikan, (3) tanda sama di paruh awal & akhir data
+   (uji luar-sampel sederhana), dan (4) dibatasi 0,5×–1,5× agar tidak overfit pada data yang sedikit. */
+(function (E) {
+  const isNum = E.isNum, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+
+  /* indeks bar terakhir dengan t <= waktu (biner); -1 bila tak ada */
+  E.idxAt = (bars, t) => { let lo = 0, hi = bars.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (bars[m].t <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r; };
+
+  /* ---------- aspek baru ---------- */
+  E.regime = (ih) => {
+    if (!ih || ih.length < 60) return null;
+    const n = ih.length, c = ih.map((b) => b.c), L = c[n - 1], ma = (p) => { if (n < p) return NaN; let s = 0; for (let i = n - p; i < n; i++) s += c[i]; return s / p; };
+    const ma50 = ma(50), ma200 = ma(200); let ma50p = NaN; if (n >= 70) { let s = 0; for (let i = n - 70; i < n - 20; i++) s += c[i]; ma50p = s / 50; }
+    let sc = 50; const w = [];
+    if (L > ma50) { sc += 14; w.push('di atas MA50'); } else { sc -= 14; w.push('di bawah MA50'); }
+    if (isNum(ma200)) { if (L > ma200) { sc += 12; w.push('di atas MA200'); } else { sc -= 12; w.push('di bawah MA200'); } }
+    if (isNum(ma50p)) { if (ma50 > ma50p) { sc += 8; w.push('MA50 menanjak'); } else { sc -= 8; w.push('MA50 menurun'); } }
+    const r20 = (L / c[n - 21] - 1) * 100; sc += clamp(r20 * 1.5, -14, 14);
+    const hi = Math.max(...c.slice(-60)), dd = (L / hi - 1) * 100; if (dd < -8) { sc -= 10; w.push(`turun ${Math.abs(dd).toFixed(1)}% dari puncak 60 hari`); }
+    sc = clamp(sc, 5, 95);
+    const state = sc >= 62 ? 'naik' : sc <= 40 ? 'turun' : 'sideways';
+    return { score: sc, state, r20, dd, why: `IHSG ${w.join(', ')}; ${r20 >= 0 ? '+' : ''}${r20.toFixed(1)}% dalam 20 hari → pasar ${state}` };
+  };
+  E.relStr = (bars, ih) => {
+    if (!bars || !ih || bars.length < 61 || ih.length < 61) return null;
+    const n = bars.length, t1 = bars[n - 1].t, ret = (k) => { const j1 = E.idxAt(ih, t1), j0 = E.idxAt(ih, bars[n - 1 - k].t); if (j0 < 0 || j1 <= j0) return NaN; return [(bars[n - 1].c / bars[n - 1 - k].c - 1) * 100, (ih[j1].c / ih[j0].c - 1) * 100]; };
+    const a = ret(60), b = ret(20); if (!Array.isArray(a) || !Array.isArray(b)) return null;
+    const r60 = a[0] - a[1], r20 = b[0] - b[1], sc = clamp(50 + clamp(r60 * 1.2, -30, 30) + clamp(r20 * 1.0, -15, 15), 5, 95);
+    return { score: sc, r60, r20, why: `${a[0] >= 0 ? '+' : ''}${a[0].toFixed(1)}% dalam 60 hari vs IHSG ${a[1] >= 0 ? '+' : ''}${a[1].toFixed(1)}% (${r60 >= 0 ? 'unggul' : 'tertinggal'} ${Math.abs(r60).toFixed(1)} poin); 20 hari ${r20 >= 0 ? 'unggul' : 'tertinggal'} ${Math.abs(r20).toFixed(1)} poin` };
+  };
+  /* skor aspek yang bisa dihitung ulang untuk tanggal lampau (hanya dari harga): TECH, RISK, LIQ, MKT, RS + proksi FF/BR */
+  E.priceAspects = (bars, ih, rf) => {
+    const A = E.analyze(bars, { k: 'bt' }); if (!A || A.insufficient) return null;
+    const dl = bars.slice(-20), adv = dl.length ? mean(dl.map((b) => b.c * b.v)) : 0, quant = E.quant(bars, ih || null, rf == null ? 6 : rf);
+    return E.aspectScores({ A, quant, adv, bars, sector: '', manual: {}, mkt: E.regime(ih), rs: E.relStr(bars, ih) });
+  };
+
+  /* ---------- hasil nyata sebuah prediksi ---------- */
+  E.outcome = (bars, i0, opt = {}) => {
+    const n = bars.length, p0 = bars[i0].c, stop = isNum(opt.stop) && opt.stop < p0 && opt.stop > 0 ? opt.stop : p0 * 0.94, tp = isNum(opt.tp) && opt.tp > p0 ? opt.tp : null;
+    const o = { p0, stop, tp, n: n - 1 - i0, r: {}, b: {} };
+    let mfe = 0, mae = 0;
+    for (let j = 1; j <= 20 && i0 + j < n; j++) {
+      const b = bars[i0 + j]; mfe = Math.max(mfe, (b.h / p0 - 1) * 100); mae = Math.min(mae, (b.l / p0 - 1) * 100);
+      if (o.stopDay == null && b.l <= stop) o.stopDay = j;
+      if (o.tpDay == null && tp && b.h >= tp) o.tpDay = j;
+      if (j === 5 || j === 10 || j === 20) { o.r[j] = (b.c / p0 - 1) * 100; if (opt.ih) { const k0 = E.idxAt(opt.ih, bars[i0].t), k1 = E.idxAt(opt.ih, b.t); if (k0 >= 0 && k1 > k0) o.b[j] = (opt.ih[k1].c / opt.ih[k0].c - 1) * 100; } }
+    }
+    o.mfe = mfe; o.mae = mae; if (isNum(o.r[10]) && isNum(o.b[10])) o.a10 = o.r[10] - o.b[10];
+    return o;
+  };
+  /* label menang/kalah. bull = layak dicicil/teknikal bagus; bear = hindari; netral tidak diberi label (hanya untuk korelasi) */
+  E.judge = (call, o) => {
+    if (!o || !isNum(o.r[10])) return null;
+    const r10 = o.r[10], stopped = o.stopDay != null && o.stopDay <= 10, tpHit = o.tpDay != null && o.tpDay <= 10 && (!stopped || o.tpDay < o.stopDay);
+    if (call === 'bull') return tpHit ? 'win' : stopped || r10 < -3 ? 'loss' : r10 >= 2 ? 'win' : 'flat';
+    if (call === 'bear') return r10 <= -2 ? 'win' : r10 >= 4 ? 'loss' : 'flat';
+    return null;
+  };
+  E.callOf = (vk) => (vk === 'buy' ? 'bull' : vk === 'avoid' ? 'bear' : vk === 'wait' || vk === 'late' || vk === 'watch' ? 'neu' : null);
+
+  /* ---------- statistik ---------- */
+  const rank = (a) => { const ix = a.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0]), r = new Array(a.length); let i = 0; while (i < ix.length) { let j = i; while (j + 1 < ix.length && ix[j + 1][0] === ix[i][0]) j++; const av = (i + j) / 2 + 1; for (let k = i; k <= j; k++) r[ix[k][1]] = av; i = j + 1; } return r; };
+  E.spearman = (x, y) => {
+    const n = x.length; if (n < 8) return NaN; const a = rank(x), b = rank(y), ma = mean(a), mb = mean(b); let sab = 0, saa = 0, sbb = 0;
+    for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) ** 2; sbb += (b[i] - mb) ** 2; }
+    return saa > 0 && sbb > 0 ? sab / Math.sqrt(saa * sbb) : NaN;
+  };
+  /* pts: [{t, s:{aspek:skor}, a10 (return lebih dari IHSG, %), r10}] → IC per aspek, dipisah paruh awal (60%) & akhir (40%) menurut waktu */
+  E.icStats = (pts, keys) => {
+    const P = pts.filter((p) => isNum(p.a10)).sort((a, b) => a.t - b.t), cut = Math.floor(P.length * 0.6), out = {};
+    for (const k of keys) {
+      const q = P.filter((p) => p.s && isNum(p.s[k])), n = q.length; if (n < 8) { out[k] = { n, ic: NaN }; continue; }
+      const ic = E.spearman(q.map((p) => p.s[k]), q.map((p) => p.a10)), qa = q.filter((p) => P.indexOf(p) < cut), qb = q.filter((p) => P.indexOf(p) >= cut);
+      const icTr = E.spearman(qa.map((p) => p.s[k]), qa.map((p) => p.a10)), icTe = E.spearman(qb.map((p) => p.s[k]), qb.map((p) => p.a10));
+      const sig = Math.abs(ic) >= 3 / Math.sqrt(n), cons = isNum(icTr) && isNum(icTe) && Math.sign(icTr) === Math.sign(icTe) && Math.sign(icTe) === Math.sign(ic);
+      out[k] = { n, ic, icTr, icTe, sig, cons };
+    }
+    return out;
+  };
+  /* pengali bobot dari IC: hanya bila signifikan & konsisten di dua paruh; menyusut ke 1 bila sampel kecil; batas 0,5–1,5 */
+  E.learnMult = (st) => { const m = {}; for (const k in st) { const x = st[k]; if (x && x.sig && x.cons && x.n >= 60) m[k] = clamp(1 + 3 * x.ic * (x.n / (x.n + 100)), 0.5, 1.5); } return m; };
+
+  /* tingkat menang menurut ambang skor total (untuk 'bull' = skor ≥ ambang); memilih ambang 55–70 dengan selisih terbaik terhadap dasar */
+  E.bestThreshold = (pts, cur) => {
+    const L = pts.filter((p) => isNum(p.tot) && isNum(p.r10)), base = L.length ? L.filter((p) => p.r10 > 0).length / L.length : NaN; let best = { thr: cur, edge: -9, n: 0, rate: NaN };
+    if (L.length < 40) return { thr: cur, base, n: L.length, note: 'sampel belum cukup' };
+    for (const thr of [55, 60, 65, 70]) { const q = L.filter((p) => p.tot >= thr); if (q.length < 20) continue; const rate = q.filter((p) => p.r10 > 0).length / q.length, edge = rate - base - Math.abs(thr - cur) * 0.002; if (edge > best.edge) best = { thr, edge, n: q.length, rate }; }
+    if (best.edge < 0.03) best = { thr: cur, edge: best.edge, n: best.n, rate: best.rate }; /* tanpa keunggulan jelas: ambang tidak diubah */
+    best.base = base; if (Math.abs(best.thr - cur) > 5) best.thr = cur + Math.sign(best.thr - cur) * 5; return best;
+  };
+
+  /* ---------- satu titik uji ulang ---------- */
+  E.btPoint = (bars, ih, i, opt = {}) => {
+    const sl = bars.slice(0, i + 1), j = ih ? E.idxAt(ih, bars[i].t) : -1, ihs = j >= 59 ? ih.slice(0, j + 1) : null, S = E.priceAspects(sl, ihs, opt.rf);
+    if (!S) return null;
+    const sc = E.scoreAspects(S, 'swing', ''), tot = sc.total; if (!isNum(tot)) return null;
+    let b = null; try { const pl = E.entryPlan(sl, 'swing', { minRR: opt.minRR || 1.5, minLiq: opt.minLiq || 0, feeBuy: 0.15, feeSell: 0.25 }); b = pl && pl.best && pl.best.valid ? pl.best : null; } catch (e) { b = null; }
+    const tech = S.TECH, thr = opt.thr || 60, call = b && b.status === 'in' && tot >= thr && !(isNum(tech) && tech < 45) ? 'bull' : tot < 45 ? 'bear' : 'neu';
+    const o = E.outcome(bars, i, { stop: b ? b.stop : NaN, tp: b && b.targets && b.targets[0] ? b.targets[0].px : NaN, ih }), lab = E.judge(call, o);
+    const s = {}; for (const k in S) s[k] = Math.round(S[k] * 10) / 10;
+    return { t: bars[i].t, s, tot: Math.round(tot * 10) / 10, call, lab, r10: isNum(o.r[10]) ? o.r[10] : NaN, a10: isNum(o.a10) ? o.a10 : NaN, mae: o.mae };
+  };
+  /* ringkasan hit-rate dari titik uji */
+  E.hitStats = (pts) => {
+    const g = (call) => { const q = pts.filter((p) => p.call === call && p.lab), w = q.filter((p) => p.lab === 'win').length, l = q.filter((p) => p.lab === 'loss').length; return { n: q.length, win: w, loss: l, flat: q.length - w - l, rate: q.length ? w / q.length * 100 : NaN, avg: q.length ? mean(q.map((p) => p.r10)) : NaN }; };
+    const all = pts.filter((p) => isNum(p.r10));
+    return { bull: g('bull'), bear: g('bear'), base: { n: all.length, up: all.length ? all.filter((p) => p.r10 > 0).length / all.length * 100 : NaN, avg: all.length ? mean(all.map((p) => p.r10)) : NaN } };
+  };
+})(MT);
+
 /* ===== core.js ===== */
 /* MEJA TRADING — inti aplikasi: state, penyimpanan (localStorage + db), jam WIB real-time, seri data, dialog, router. */
 const UI = (function () {
@@ -3672,7 +3789,7 @@ const UI = (function () {
     v: 1,
     set: { capital: 100e6, cash: 100e6, riskPct: 1, feeBuy: 0.15, feeSell: 0.25, slip: 1, minRR: 2, minLiq: 1e9, maxPosPct: 25, maxSectorPct: 40, maxDayLossPct: 3, maxLossStreak: 3, sound: true, theme: 'auto', sched: {}, hol: {}, rf: 6 },
     watch: ['BBCA', 'BBRI', 'BMRI', 'TLKM', 'ASII', 'ADRO', 'GOTO', 'UNVR'], active: 'BBCA', series: {}, pf: [], paper: { cash: null, pos: [], log: [], queue: [] },
-    alerts: [], alog: [], jr: [], snap: {}, ev: [], aa: { on: true, zone: true, stop: true, target: true, notif: false }, rec: {}, news: {}, brk: {}, flow: {}, fund: {}, man: {}, notes: {}, ins: [], us: [], pref: {}
+    alerts: [], alog: [], jr: [], lg: { log: [], lw: {}, thr: 60, adj: [], bt: null, off: false }, snap: {}, ev: [], aa: { on: true, zone: true, stop: true, target: true, notif: false }, rec: {}, news: {}, brk: {}, flow: {}, fund: {}, man: {}, notes: {}, ins: [], us: [], pref: {}
   });
   const S = DEF(); U.S = S;
   U.sched = () => S.set.sched; U.hol = () => S.set.hol;
@@ -4581,7 +4698,16 @@ const UI = (function () {
         indAuto = { score: 50 + rel * 2 + (sh - 0.5) * 30, why: `${peers.length} saham sektor ${sector}: ${sr >= 0 ? '+' : ''}${sr.toFixed(1)}% dalam 60 hari (${rel >= 0 ? 'unggul' : 'tertinggal'} ${Math.abs(rel).toFixed(1)} poin dari IHSG), ${Math.round(sh * 100)}% di atas MA50` };
       }
     } catch (e) { indAuto = null; }
-    return { code, bars, A, quant, adv: bars ? U.adv(code) : NaN, fund: fu, altman, beneish, piotroski: pio, val, fundFlags: fu ? fu.flags : [], manual: man, indAuto, sector, price, news: E.analyzeNews(S.news[code] || [], U.wib(), 90), flowRows, flow: flowRows.length ? E.flowAnalysis(flowRows, bars) : null, broker: bf.main, brokerCons: bf.cons, brokerPeriods: bf.periods || {}, govFlags: man.govFlags || 0, bankKpi: man.bankKpi || null };
+    let mkt = null, rs = null, evt = null;
+    try { /* aspek baru: rezim pasar & kekuatan relatif (hanya data harga ASLI), kalender event (bila Kalender termuat) */
+      const ihB = U.bars('IHSG'), real = U.srcOf('IHSG') && U.srcOf('IHSG') !== 'demo' && U.srcOf(code) && U.srcOf(code) !== 'demo';
+      if (real && E.regime) { mkt = E.regime(ihB); rs = bars ? E.relStr(bars, ihB) : null; }
+      if (real && U.cal && U.cal.ok && U.cal.ok()) {
+        const evs = U.cal.upcoming(7).filter((e) => e.code === code || e.kind === 'batas'), dv = evs.filter((e) => e.kind === 'div' && e.code === code), bt = evs.filter((e) => e.kind === 'batas');
+        evt = dv.length ? { score: 40, why: 'ex-dividen diperkirakan dalam 7 hari — harga biasanya turun sebesar dividen' } : bt.length ? { score: 52, why: 'tenggat laporan keuangan dalam 7 hari — volatilitas bisa naik' } : evs.length ? { score: 55, why: 'ada agenda Anda dalam 7 hari' } : { score: 65, why: 'tidak ada event terjadwal dalam 7 hari' };
+      }
+    } catch (e) { mkt = rs = evt = null; }
+    return { code, mkt, rs, evt, bars, A, quant, adv: bars ? U.adv(code) : NaN, fund: fu, altman, beneish, piotroski: pio, val, fundFlags: fu ? fu.flags : [], manual: man, indAuto, sector, price, news: E.analyzeNews(S.news[code] || [], U.wib(), 90), flowRows, flow: flowRows.length ? E.flowAnalysis(flowRows, bars) : null, broker: bf.main, brokerCons: bf.cons, brokerPeriods: bf.periods || {}, govFlags: man.govFlags || 0, bankKpi: man.bankKpi || null };
   };
   // Minta Claude (kapabilitas sample) menjawab; dialog menampilkan hasil bertahap.
   U.askClaude = async (title, prompt) => {
@@ -5206,7 +5332,7 @@ const UI = (function () {
       <div>${chip('Keyakinan ' + (sc.conf || '–'), confTone)}${chip('Cakupan data ' + n0(sc.coverage || 0) + '%', (sc.coverage || 0) >= 70 ? 'ok' : (sc.coverage || 0) >= 50 ? 'warn' : 'bad')}${chip(GOALS[goal])}${ctx.sector ? chip(ctx.sector) : ''}${pf ? chip(`Di portofolio: ${n0(pf.p.lots)} lot · ${pc(pf.pnlPct)}`, pf.pnlPct >= 0 ? 'up' : 'down') : ''}</div>
       ${missing.length ? `<p class="mu">Belum terisi: ${esc(missing.map((r) => r.name).join(', '))}. Skor total dihitung hanya dari aspek yang terisi (bobot dinormalisasi) — tidak ada aspek yang diisi dengan tebakan.</p>` : ''}</section>
       ${U.pipe ? U.pipe.panel(code) : ''}
-      <section class="card"><div class="ch"><h3>13 aspek</h3><span class="mu">bobot untuk ${esc(GOALS[goal])}</span></div><div class="asps">${sc.rows.map(aspRow).join('')}</div>
+      <section class="card"><div class="ch"><h3>16 aspek</h3><span class="mu">bobot untuk ${esc(GOALS[goal])}</span></div><div class="asps">${sc.rows.map(aspRow).join('')}</div>
         ${hidden.length ? `<p class="mu">Tidak berbobot untuk tujuan ini: ${esc(hidden.map((r) => r.name).join(', '))}.</p>` : ''}</section>
       <section class="card"><div class="ch"><h3>Cocok untuk tujuan apa?</h3></div><div class="asps">${suit}</div><p class="mu">Skor total dihitung ulang dengan bobot tiap tujuan; aspek yang belum terisi diabaikan. Bandingkan, jangan dikejar angkanya.</p></section>
       <div class="col2"><section class="card"><h4>Pendukung</h4>${list(sc.pros, 'up')}</section><section class="card"><h4>Pelemah</h4>${list(sc.cons, 'down')}</section></div>
@@ -5639,7 +5765,7 @@ const UI = (function () {
   /* ================= SKOR (Bagian 3, 25) ================= */
   const GOVF = ['Opini audit bukan WTP / pergantian auditor mencurigakan', 'Transaksi pihak berelasi besar atau tidak wajar', 'Sanksi OJK/BEI, notasi khusus, UMA, atau suspensi', 'Pergantian direksi/komisaris mendadak berulang', 'Penerbitan saham/waran berulang yang mengencerkan minoritas', 'Laporan keuangan terlambat atau direvisi'];
   const RATE = [['bq', 'Business Quality', '1 = bisnis lemah, tanpa keunggulan; 3 = rata-rata industri; 5 = moat kuat, pendapatan berulang, daya tetapkan harga'], ['ind', 'Industry Outlook', '1 = industri menyusut / regulasi memburuk; 3 = stabil; 5 = tumbuh dengan struktur menguntungkan'], ['gov', 'Management & Governance', '1 = rekam jejak / tata kelola buruk; 3 = cukup; 5 = transparan, pengendali dapat dipercaya']];
-  const ORIGIN = { TECH: 'Skor teknikal harian (tab Teknikal)', BQ: 'Penilaian 1–5 Anda → 0–100', IND: 'Penilaian 1–5 Anda → 0–100', GOV: 'Penilaian 1–5 Anda → 0–100, dikurangi 15 per red flag', LIQ: 'Nilai transaksi rata-rata 20 hari (≥ Rp50 M = 100; < Rp0,5 M = 10)', RISK: 'Volatilitas, drawdown maks, VaR 95%', FUND: 'ROE, pertumbuhan pendapatan, tren & tanda margin bersih', EQ: 'CFO ÷ laba, akrual, Beneish M', FH: 'Altman Z″, DER, cakupan bunga, rasio lancar (bank: CAR, NPL)', VAL: 'Margin of safety terhadap nilai wajar (atau PER bila belum ada)', FF: 'Rasio hari net buy 20 hari + arah net 20 hari', BR: 'Label broker + konsistensi lintas periode', NEWS: 'Indeks sentimen 90 hari − potensi dilusi + berita terkonfirmasi' };
+  const ORIGIN = { MKT: 'Tren IHSG: posisi vs MA50/MA200, arah MA50, return 20 hari, jarak dari puncak 60 hari (otomatis)', RS: 'Return 20 & 60 hari saham dibanding IHSG (otomatis)', EVT: 'Ex-dividen & tenggat laporan dalam 7 hari ke depan (butuh Kalender dimuat)', TECH: 'Skor teknikal harian (tab Teknikal)', BQ: 'Penilaian 1–5 Anda → 0–100', IND: 'Penilaian 1–5 Anda → 0–100', GOV: 'Penilaian 1–5 Anda → 0–100, dikurangi 15 per red flag', LIQ: 'Nilai transaksi rata-rata 20 hari (≥ Rp50 M = 100; < Rp0,5 M = 10)', RISK: 'Volatilitas, drawdown maks, VaR 95%', FUND: 'ROE, pertumbuhan pendapatan, tren & tanda margin bersih', EQ: 'CFO ÷ laba, akrual, Beneish M', FH: 'Altman Z″, DER, cakupan bunga, rasio lancar (bank: CAR, NPL)', VAL: 'Margin of safety terhadap nilai wajar (atau PER bila belum ada)', FF: 'Rasio hari net buy 20 hari + arah net 20 hari', BR: 'Label broker + konsistensi lintas periode', NEWS: 'Indeks sentimen 90 hari − potensi dilusi + berita terkonfirmasi' };
   const skTab = (c) => {
     const { code, ctx, scores, sc, goal } = c, m = ctx.manual || {}, checks = m.govChecks || [], sector = ctx.sector;
     const rate = RATE.map(([k, l, h]) => `<label class="fld">${esc(l)}<select class="in" data-chg="sk.rate" data-k="${k}">${opt([['', 'Belum dinilai'], [1, '1 — lemah'], [2, '2'], [3, '3 — rata-rata'], [4, '4'], [5, '5 — sangat kuat']], isNum(m[k]) ? m[k] : '')}</select><small class="mu">${esc(h)}</small></label>`).join('');
@@ -5647,7 +5773,7 @@ const UI = (function () {
     return `<section class="card"><div class="ch"><h3>Penilaian Anda (tidak bisa dihitung dari data)</h3></div><p class="mu">Tiga aspek ini kualitatif — hanya Anda yang menilai setelah membaca laporan tahunan, paparan publik, dan berita. Dibiarkan kosong = tidak ikut skor (bukan dianggap 3).</p><div class="stack">${rate}</div></section>
       <section class="card"><div class="ch"><h3>Red flag tata kelola</h3><span>${chip(checks.length + ' dicentang', checks.length ? 'warn' : 'ok')}</span></div><p class="mu">Centang yang benar-benar Anda temukan di sumber resmi. Tiap centang menurunkan skor Governance 15 poin (hanya bila Governance sudah Anda nilai).</p>
         ${GOVF.map((t, i) => `<label class="chk"><input type="checkbox" data-chg="sk.flag" data-i="${i}" ${checks.includes(i) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</section>
-      <section class="card"><div class="ch"><h3>Bobot 13 aspek</h3><span class="mu">${sector ? 'sektor ' + esc(sector) : ''}</span></div><div class="tw"><table class="tb"><thead><tr><th>Aspek</th><th class="num">Skor</th>${W.map(([g]) => `<th class="num${g === goal ? ' hl' : ''}">${esc(GOALS[g].split(' ')[0])}</th>`).join('')}</tr></thead><tbody>${E.ASPECTS.map(([k, nm]) => `<tr><td>${esc(nm)}</td><td class="num ${isNum(scores[k]) ? toneOf(scores[k]) : 'mu'}">${isNum(scores[k]) ? n0(scores[k]) : '–'}</td>${W.map(([g, w]) => `<td class="num${g === goal ? ' hl' : ''}">${n0(w[k])}%</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <section class="card"><div class="ch"><h3>Bobot 16 aspek</h3><span class="mu">${sector ? 'sektor ' + esc(sector) : ''}</span></div><div class="tw"><table class="tb"><thead><tr><th>Aspek</th><th class="num">Skor</th>${W.map(([g]) => `<th class="num${g === goal ? ' hl' : ''}">${esc(GOALS[g].split(' ')[0])}</th>`).join('')}</tr></thead><tbody>${E.ASPECTS.map(([k, nm]) => `<tr><td>${esc(nm)}</td><td class="num ${isNum(scores[k]) ? toneOf(scores[k]) : 'mu'}">${isNum(scores[k]) ? n0(scores[k]) : '–'}</td>${W.map(([g, w]) => `<td class="num${g === goal ? ' hl' : ''}">${n0(w[k])}%</td>`).join('')}</tr>`).join('')}</tbody></table></div>
         <p class="mu">Skor total = Σ(bobot × skor aspek terisi) ÷ Σ(bobot terisi). Bobot disesuaikan sektor (mis. Bank: kesehatan keuangan & tata kelola lebih berat; Komoditas: outlook industri lebih berat). Total ${isNum(sc.total) ? n0(sc.total) : '–'}/100 · cakupan ${n0(sc.coverage || 0)}% untuk ${esc(GOALS[goal])}.</p></section>
       <section class="card"><div class="ch"><h3>Asal tiap skor</h3></div><div class="lg">${E.ASPECTS.map(([k, nm]) => `<div><div class="m"><b>${esc(nm)}</b><small>${esc(ORIGIN[k] || '')}</small></div><div class="r">${isNum(scores[k]) ? `<b class="${toneOf(scores[k])}">${n0(scores[k])}</b>` : chip('kosong', 'bad')}</div></div>`).join('')}</div></section>
       <details class="how"><summary>Aturan kategori (Bagian 25)</summary><ul><li><b>Avoid Based on Current Evidence</b> — total &lt; 40, atau Earnings Quality / Financial Health / Governance ≤ 25.</li><li><b>Overvalued</b> — Valuation ≤ 30 sementara fundamental ≥ 50.</li><li><b>Speculative / High Risk</b> — Risk Profile &lt; 40, atau fundamental &lt; 45 tetapi teknikal ≥ 55.</li><li><b>Fundamentally Strong, Technically Weak</b> — fundamental ≥ 65, teknikal &lt; 45.</li><li><b>Strong Candidate for Further Research</b> — total ≥ 75, cakupan ≥ 70%, tidak ada aspek ≤ 35, teknikal ≥ 55.</li><li><b>Attractive Watchlist</b> — total ≥ 62.</li><li>Cakupan data &lt; 50% → tidak ada kategori (tidak memaksakan rekomendasi). Kategori adalah label riset, bukan sinyal beli/jual.</li></ul></details>`;
@@ -6680,6 +6806,7 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
     buy: { k: 'buy', t: 'LAYAK DICICIL', tone: 'up' }, tech: { k: 'buy', t: 'TEKNIKAL BAGUS', tone: 'up' }, wait: { k: 'wait', t: 'TUNGGU HARGA', tone: 'warn' }, late: { k: 'late', t: 'JANGAN DIKEJAR', tone: 'warn' },
     watch: { k: 'watch', t: 'PANTAU', tone: 'info' }, avoid: { k: 'avoid', t: 'HINDARI', tone: 'down' }
   };
+  const BTH = () => (U.learn ? U.learn.thr() : 60);
   const evalCode = (code) => {
     const bars = U.bars(code), r = { code, name: E.nameOf(code) || '', sector: U.sectorOf(code), srcL: U.srcLabel(code), bars, price: U.price(code), chg: NaN, why: [], risks: [], miss: [] };
     if (!bars || bars.length < 5) { r.v = VD.none; return r; }
@@ -6693,7 +6820,7 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
     const tech = r.scores ? r.scores.TECH : NaN;
     let v;
     if (/Avoid|Overvalued/.test(cat || '') || tot < 45) v = Object.assign({}, VD.avoid, { s: cat ? sc.category.note : 'Skor keseluruhan rendah — bukti belum mendukung.' });
-    else if (b && b.status === 'in' && tot >= 60 && !(isNum(tech) && tech < 45)) v = cov >= 60 ? Object.assign({}, VD.buy, { s: 'Skor bagus dan harga ada di zona beli. Beli bertahap, patuhi stop.' }) : Object.assign({}, VD.tech, { s: 'Harga di zona beli dan teknikal mendukung, tapi data fundamental/asing belum lengkap. Kalau tertarik, porsi kecil saja.' });
+    else if (b && b.status === 'in' && tot >= BTH() && !(isNum(tech) && tech < 45)) v = cov >= 60 ? Object.assign({}, VD.buy, { s: 'Skor bagus dan harga ada di zona beli. Beli bertahap, patuhi stop.' }) : Object.assign({}, VD.tech, { s: 'Harga di zona beli dan teknikal mendukung, tapi data fundamental/asing belum lengkap. Kalau tertarik, porsi kecil saja.' });
     else if (b && b.status === 'late') v = Object.assign({}, VD.late, { s: 'Harga sudah lari dari zona beli. Tunggu koreksi/retest, jangan mengejar.' });
     else if (b && b.status === 'wait' && tot >= 55) v = Object.assign({}, VD.wait, { s: b.statusText || 'Skor cukup baik; tunggu harga masuk zona beli.' });
     else if (tot >= 62) v = Object.assign({}, VD.watch, { s: 'Skor bagus, tapi belum ada titik masuk yang rapi. Pantau.' });
@@ -6704,7 +6831,7 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
   /* alasan status: kriteria yang dipakai verdict, lengkap dengan nilai & hasilnya */
   const ruleOf = (r, tot, cov, tech, cat, b) => {
     const minRR = S.set.minRR || 1.5, c = [], hit = (ok, t) => c.push([ok, t]);
-    hit(tot >= 60, `Skor keseluruhan ${F.n0(tot)}/100 (syarat layak dicicil ≥ 60; di bawah 45 = hindari)`);
+    hit(tot >= BTH(), `Skor keseluruhan ${F.n0(tot)}/100 (syarat layak dicicil ≥ ${BTH()}; di bawah 45 = hindari)`);
     hit(!(/Avoid|Overvalued/.test(cat || '')) && tot >= 45, cat ? `Kategori: ${cat}` : 'Tidak masuk kategori hindari');
     if (b && b.valid) hit(b.status === 'in', b.status === 'in' ? `Harga ${px(r.price)} ada di zona beli ${px(b.zone[0])}–${px(b.zone[1])}` : b.status === 'late' ? `Harga ${px(r.price)} sudah di atas zona beli ${px(b.zone[0])}–${px(b.zone[1])} (terlambat masuk)` : `Harga ${px(r.price)} belum turun ke zona beli ${px(b.zone[0])}–${px(b.zone[1])}`);
     else hit(false, 'Belum ada setup beli yang rapi (zona, stop, dan target belum terbentuk)');
@@ -6735,7 +6862,7 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
       <span class="rk2"><span class="num rkp">${px(r.price)}</span><span class="num ${tn(r.chg)}">${pct(r.chg)}</span>${isNum(sp) ? `<span class="rks">sejak rekomendasi <b class="num ${tn(sp)}">${pct(sp)}</b></span>` : ''}</span>
       <span class="rk3">${esc(r.v.s || '')}</span>${plan ? `<span class="rk4">${esc(plan)}</span>` : ''}${rc && rc.src ? `<span class="rk5">dari ${esc(rc.src)} · ${dayTxt(rc.at)}</span>` : ''}</button>`;
   };
-  const toolTiles = [['analyst', 'Analisis lengkap', '13 aspek + skor'], ['entry', 'Rencana beli', 'Zona, stop, target'], ['exit', 'Kapan jual', 'Tahan atau keluar'], ['risk', 'Hitung lot', 'Berapa yang dibeli'], ['scanner', 'Cari saham', 'Pindai sinyal'], ['news', 'Berita', 'Berita & aksi korporasi'], ['broker', 'Broker & asing', 'Isi manual'], ['ringkas', 'Ringkasan hari ini', 'Yang perlu dicek'], ['jurnal', 'Jurnal & rapor', 'Catat posisi, menang/kalah'], ['banding', 'Bandingkan saham', '2–3 saham'], ['kalender', 'Kalender', 'Dividen, laporan, agenda'], ['aa', 'Peringatan', 'Zona beli, stop, target'], ['rekap', 'Rekap sesi', 'Sesi I & II'], ['pasar', 'Pasar', 'IHSG, kurs, emas']];
+  const toolTiles = [['analyst', 'Analisis lengkap', '16 aspek + skor'], ['entry', 'Rencana beli', 'Zona, stop, target'], ['exit', 'Kapan jual', 'Tahan atau keluar'], ['risk', 'Hitung lot', 'Berapa yang dibeli'], ['scanner', 'Cari saham', 'Pindai sinyal'], ['news', 'Berita', 'Berita & aksi korporasi'], ['broker', 'Broker & asing', 'Isi manual'], ['ringkas', 'Ringkasan hari ini', 'Yang perlu dicek'], ['jurnal', 'Jurnal & rapor', 'Catat posisi, menang/kalah'], ['banding', 'Bandingkan saham', '2–3 saham'], ['kalender', 'Kalender', 'Dividen, laporan, agenda'], ['aa', 'Peringatan', 'Zona beli, stop, target'], ['rekap', 'Rekap sesi', 'Sesi I & II'], ['pasar', 'Pasar', 'IHSG, kurs, emas'], ['belajar', 'Rapor analisis', 'Akurasi & belajar sendiri']];
   U.rekomHome = (root) => {
     const rows = S.watch.map(evalCode); rows.forEach((r) => fillPx0(r.code, r.price));
     if (U.fundAutoKick) S.watch.slice(0, 12).forEach((c, i) => setTimeout(() => { if (U.route().split('/')[0] === 'home') U.fundAutoKick(c); }, 1500 * i));
@@ -6810,6 +6937,7 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
         ${r.why.length ? `<p><b class="up">Yang mendukung:</b> ${esc(r.why.join(' · '))}</p>` : ''}${r.risks.length ? `<p><b class="down">Yang melemahkan:</b> ${esc(r.risks.join(' · '))}</p>` : ''}
         ${cs.length ? `<ul class="cl">${cs.map(([ok, t]) => `<li class="${ok ? 'ok' : 'no'}"><span>${ok ? '✓' : '✗'}</span>${esc(t)}</li>`).join('')}</ul>` : ''}
         ${r.ctx && r.ctx.autoAsp && Object.keys(r.ctx.autoAsp).length ? `<p class="mu"><b>Terisi otomatis (perkiraan/proksi, bukan data atau penilaian sebenarnya):</b></p><ul class="cl">${Object.entries(r.ctx.autoAsp).map(([k, w]) => `<li class="ok"><span>≈</span>${esc({ BQ: 'Business Quality', IND: 'Industry Outlook', GOV: 'Management & Governance', FF: 'Foreign Flow', BR: 'Broker Activity' }[k] || k)}: ${esc(w)}. Bisa Anda timpa lewat <button class="lnk" data-act="rekom.go" data-c="${code}" data-to="analyst">Analisis lengkap</button>.</li>`).join('')}</ul>` : ''}
+        ${r.ctx && r.ctx.calcAsp && Object.keys(r.ctx.calcAsp).length ? `<p class="mu"><b>Dihitung otomatis dari data harga/kalender:</b></p><ul class="cl">${Object.entries(r.ctx.calcAsp).map(([k, w]) => `<li class="ok"><span>✓</span>${esc({ MKT: 'Rezim pasar', RS: 'Kekuatan relatif', EVT: 'Kalender event' }[k] || k)}: ${esc(w)}</li>`).join('')}</ul>` : ''}
         ${r.miss.length ? `<p class="mu"><b>Belum diisi:</b> ${r.miss.map((m) => esc(m)).join(', ')}. Lengkapi di <button class="lnk" data-act="rekom.go" data-c="${code}" data-to="analyst">Analisis lengkap</button> supaya penilaian lebih yakin.</p>` : ''}</section>` : ''}
       <section class="card"><div class="ch"><h3>Catatan rekomendasi</h3><button class="btn sm" data-act="rekom.edit" data-c="${code}">${rc ? 'Ubah' : 'Tambah'}</button></div>
         ${rc ? `<div class="stats"><div><b>${esc(rc.src || '—')}</b><small>dari</small></div><div><b>${dayTxt(rc.at)}</b><small>tanggal</small></div><div><b class="num">${px(rc.px0)}</b><small>harga saat itu${rc.est ? ' (perkiraan)' : ''}</small></div><div><b class="num ${tn(sp)}">${pct(sp)}</b><small>sejak itu</small></div></div>
@@ -7297,6 +7425,158 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
       if (c) { P.next = Date.now() + 20000; P.queue(c, true); }
     } catch (e) { /* abaikan */ }
   };
+})(UI);
+
+/* ===== learn.js ===== */
+/* MEJA TRADING — RAPOR ANALISIS & BELAJAR SENDIRI.
+   1) Mencatat tiap status analisis (harga, skor, aspek, rencana) → 2) menilai hasil nyata setelah 5/10/20 hari bursa
+   → 3) post-mortem tiap kekalahan → 4) uji ulang mesin teknikal ke riwayat harga (belajar langsung dari ±2 tahun data)
+   → 5) bobot aspek digeser SECARA TERBATAS bila ada bukti statistik yang konsisten. Semua di perangkat ini. Edukasi, bukan rekomendasi. */
+(function (U) {
+  const { E, S, esc } = U, F = U.fmt, isNum = E.isNum, L = U.live, CODE_OK = /^[A-Z0-9]{2,6}$/, RC = '#8A4FD6';
+  const pc = (x, d = 1) => (isNum(x) ? (x > 0 ? '+' : '') + x.toFixed(d) + '%' : '–'), tn = (x) => (!isNum(x) || Math.abs(x) < 0.05 ? '' : x > 0 ? 'up' : 'down');
+  const NAME = Object.fromEntries(E.ASPECTS), KEYS = E.ASPECTS.map((a) => a[0]);
+  const LG = () => { const g = S.lg; if (g && typeof g === 'object' && Array.isArray(g.log)) return g; return (S.lg = { log: [], lw: {}, thr: 60, adj: [], bt: null, off: false }); };
+  const A = (U.learn = { PTS: null, btState: null });
+  const apply = () => { const g = LG(); E.LEARN = { mult: g.lw || {}, on: !g.off }; };
+  A.thr = () => { const g = LG(); return !g.off && isNum(g.thr) ? g.thr : 60; };
+  A.apply = apply; apply();
+
+  /* ---------- 1) mencatat ---------- */
+  const r1 = (x) => Math.round(x * 10) / 10;
+  A.record = (rows) => {
+    const g = LG(); let ch = 0;
+    for (const r of rows || []) {
+      try {
+        if (!r || !r.v || !r.sc || !r.bars || !r.scores || !isNum(r.sc.total) || U.srcOf(r.code) === 'demo') continue;
+        const call = E.callOf(r.v.k); if (!call) continue;
+        const last = r.bars[r.bars.length - 1], id = r.code + '-' + E.ymd(last.t), b = r.best && r.best.valid ? r.best : null;
+        const s = {}; for (const k in r.scores) if (isNum(r.scores[k])) s[k] = r1(r.scores[k]);
+        const e = { id, code: r.code, t: last.t, px: last.c, vk: r.v.k, vt: r.v.t, call, tot: r1(r.sc.total), cov: Math.round(r.sc.coverage || 0), s, sec: r.sector || '', st: b ? b.status : '', mk: r.ctx && r.ctx.mkt ? r.ctx.mkt.state : '', auto: r.ctx && r.ctx.autoAsp ? Object.keys(r.ctx.autoAsp) : [], thr: A.thr() };
+        if (b) e.pl = { lo: b.zone ? b.zone[0] : NaN, hi: b.zone ? b.zone[1] : NaN, stop: b.stop, tp: b.targets && b.targets[0] ? b.targets[0].px : NaN, rr: b.rr };
+        const i = g.log.findIndex((x) => x.id === id);
+        if (i >= 0) { if (!g.log[i].o) { g.log[i] = e; ch++; } } else { g.log.push(e); ch++; }
+      } catch (er) { /* abaikan satu saham */ }
+    }
+    if (g.log.length > 900) { g.log.sort((a, b) => a.t - b.t); g.log.splice(0, g.log.length - 900); }
+    if (ch) U.save();
+    return ch;
+  };
+
+  /* ---------- 2) menilai hasil + post-mortem ---------- */
+  const pm = (e, o) => {
+    const out = [], r10 = o.r[10], bm = o.b[10];
+    if (e.call === 'bull') {
+      if (o.stopDay != null && o.stopDay <= 10) out.push(`Stop ${F.px(o.stop)} tersentuh pada hari bursa ke-${o.stopDay}.`); else out.push(`Harga turun ${pc(r10)} dalam 10 hari bursa tanpa menyentuh stop.`);
+    } else out.push(`Dinilai HINDARI tetapi saham naik ${pc(r10)} dalam 10 hari bursa.`);
+    if (isNum(bm)) { if (e.call === 'bull' && bm <= -2) out.push(`IHSG ikut turun ${pc(bm)} pada periode itu — sebagian besar kerugian dari pasar, bukan hanya saham.`); else if (e.call === 'bull' && bm >= 0) out.push(`IHSG ${pc(bm)} (naik/datar) tetapi saham turun — masalahnya spesifik saham ini.`); }
+    if (e.call === 'bull') {
+      const hi = Object.entries(e.s).filter(([, v]) => v >= 65).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${NAME[k] || k} ${Math.round(v)}`), lo = Object.entries(e.s).filter(([, v]) => v < 45).map(([k, v]) => `${NAME[k] || k} ${Math.round(v)}`);
+      if (hi.length) out.push(`Yang mendorong status bagus (ternyata tidak cukup): ${hi.join(', ')}.`);
+      if (lo.length) out.push(`Peringatan yang sudah ada tetapi kalah oleh skor total: ${lo.join(', ')}.`);
+    }
+    if (e.cov < 60) out.push(`Data saat itu baru ${e.cov}% lengkap — keyakinan memang rendah.`);
+    if (e.auto && e.auto.length >= 3) out.push(`${e.auto.length} aspek hanya proksi/perkiraan otomatis (${e.auto.join(', ')}).`);
+    if (e.mk === 'turun') out.push('Rezim pasar saat itu sudah “turun” — sinyal beli di pasar turun lebih sering gagal.');
+    if (isNum(o.mae) && o.mae < -8) out.push(`Penurunan terdalam ${pc(o.mae)} dalam 20 hari — pertimbangkan stop lebih ketat.`);
+    return out;
+  };
+  const evalOne = (e, ih) => {
+    const bars = U.bars(e.code); if (!bars || U.srcOf(e.code) === 'demo') return false;
+    const i0 = E.idxAt(bars, e.t); if (i0 < 0 || Math.abs(bars[i0].t - e.t) > 2 * 864e5) return false;
+    if (bars.length - 1 - i0 < 5 || (e.o && e.o.n >= 20)) return false;
+    const o = E.outcome(bars, i0, { stop: e.pl ? e.pl.stop : NaN, tp: e.pl ? e.pl.tp : NaN, ih });
+    e.o = { n: o.n, r5: o.r[5], r10: o.r[10], r20: o.r[20], b10: o.b[10], a10: o.a10, mfe: o.mfe, mae: o.mae, sd: o.stopDay, td: o.tpDay };
+    if (isNum(o.r[10])) { e.lab = E.judge(e.call, o); if (e.lab === 'loss' && !e.pm) e.pm = pm(e, o); }
+    return true;
+  };
+  A.evaluate = () => { const g = LG(), ih = U.bars('IHSG'); let n = 0; for (const e of g.log) { if (e.o && e.o.n >= 20) continue; try { if (evalOne(e, ih)) n++; } catch (er) { /* abaikan */ } } if (n) { A.calibrate(); U.save(); } return n; };
+
+  /* ---------- 4) uji ulang historis (berjalan bertahap di latar) ---------- */
+  A.backtest = (force) => {
+    const g = LG(), today = E.ymd(U.wib());
+    if (A.btState && A.btState.running) return;
+    if (!force && g.bt && g.bt.day === today) return;
+    const ih = U.bars('IHSG'), real = U.srcOf('IHSG') && U.srcOf('IHSG') !== 'demo', jobs = [];
+    for (const c of S.watch) { if (!CODE_OK.test(c) || U.srcOf(c) === 'demo') continue; const b = U.bars(c); if (!b || b.length < 160) continue; const idx = []; for (let i = b.length - 11; i >= 100 && idx.length < 56; i -= 7) idx.push(i); idx.forEach((i) => jobs.push([c, b, i])); }
+    if (!jobs.length) { A.btState = { running: false, done: 0, total: 0, none: true }; return; }
+    const st = A.btState = { running: true, done: 0, total: jobs.length }, pts = [], rf = isNum(S.set.rf) ? S.set.rf : 6, codes = new Set();
+    const step = () => {
+      const t0 = Date.now();
+      while (st.done < jobs.length && Date.now() - t0 < 14) { const [c, b, i] = jobs[st.done++]; try { const p = E.btPoint(b, real ? ih : null, i, { rf, minRR: S.set.minRR, thr: A.thr() }); if (p) { p.c = c; pts.push(p); codes.add(c); } } catch (er) { /* lewati */ } }
+      if (st.done < jobs.length) { setTimeout(step, 0); return; }
+      st.running = false; A.PTS = pts; pts.sort((a, b) => a.t - b.t);
+      const ic = E.icStats(pts, KEYS), hs = E.hitStats(pts);
+      g.bt = { day: today, at: Date.now(), n: pts.length, codes: codes.size, from: pts.length ? pts[0].t : null, to: pts.length ? pts[pts.length - 1].t : null, ic, hs, ihs: !!real };
+      A.calibrate(); U.save(); if (U.route().split('/')[0] === 'belajar') U.rerender();
+    };
+    setTimeout(step, 50);
+  };
+
+  /* ---------- 5) kalibrasi bobot & ambang ---------- */
+  A.calibrate = () => {
+    const g = LG(), fwd = g.log.filter((e) => e.o && isNum(e.o.a10) && e.s).map((e) => ({ t: e.t, s: e.s, a10: e.o.a10, r10: e.o.r10, tot: e.tot, call: e.call, lab: e.lab }));
+    const pool = (A.PTS || []).concat(fwd), ic = E.icStats(pool, KEYS), old = g.lw || {}, nw = E.learnMult(ic), adj = Array.isArray(g.adj) ? g.adj : (g.adj = []);
+    for (const k of KEYS) { const a = old[k] || 1, b = nw[k] || 1; if (Math.abs(a - b) >= 0.05) adj.push({ t: Date.now(), k, from: +a.toFixed(2), to: +b.toFixed(2), why: `korelasi skor→hasil ${ic[k].ic >= 0 ? '+' : ''}${(ic[k].ic || 0).toFixed(2)} dari ${ic[k].n} sampel, konsisten di dua paruh waktu` }); }
+    g.lw = nw; g.ic = ic;
+    const th = E.bestThreshold(fwd.filter((p) => p.call !== 'neu' || true), A.thr());
+    if (isNum(th.thr) && th.thr !== g.thr && fwd.length >= 40) { adj.push({ t: Date.now(), k: 'AMBANG', from: g.thr, to: th.thr, why: `skor ≥ ${th.thr} menang ${(th.rate * 100).toFixed(0)}% (n=${th.n}) vs rata-rata ${(th.base * 100).toFixed(0)}%` }); g.thr = th.thr; }
+    if (adj.length > 40) adj.splice(0, adj.length - 40);
+    g.th = th; apply();
+  };
+  A.reset = () => { const g = LG(); g.lw = {}; g.thr = 60; g.adj.push({ t: Date.now(), k: 'RESET', from: '', to: '', why: 'dikembalikan ke bobot bawaan oleh Anda' }); apply(); U.save(); };
+
+  /* ---------- ringkasan untuk UI ---------- */
+  A.stats = () => {
+    const g = LG(), done = g.log.filter((e) => e.lab), pts = done.map((e) => ({ call: e.call, lab: e.lab, r10: e.o.r10 })), hs = E.hitStats(pts);
+    const all = g.log.filter((e) => e.o && isNum(e.o.r10)), losses = g.log.filter((e) => e.lab === 'loss' && e.pm).sort((a, b) => b.t - a.t);
+    const wl = {}; for (const k of KEYS) { const w = g.log.filter((e) => e.call === 'bull' && e.lab === 'win' && isNum(e.s[k])), l = g.log.filter((e) => e.call === 'bull' && e.lab === 'loss' && isNum(e.s[k])); if (w.length >= 5 && l.length >= 5) wl[k] = { w: w.reduce((x, e) => x + e.s[k], 0) / w.length, l: l.reduce((x, e) => x + e.s[k], 0) / l.length, nw: w.length, nl: l.length }; }
+    return { g, hs, pending: g.log.length - all.length, nAll: all.length, losses, wl };
+  };
+
+  /* ---------- halaman ---------- */
+  const hdr = (extra) => `<div class="mh" style="--c:${RC}"><button class="back" data-act="nav" data-to="home" aria-label="Kembali">‹</button><h2>RAPOR ANALISIS</h2>${extra || ''}</div>`;
+  const hitLine = (h, nm, call) => h.n ? `<li class="${h.rate >= 50 ? 'ok' : 'no'}"><span>${h.rate >= 50 ? '✓' : '✗'}</span><div><b>${nm}</b>: dari ${h.n} sinyal yang sudah dinilai, ${h.win} menang, ${h.loss} kalah, ${h.flat} datar → <b>${h.rate.toFixed(0)}% menang</b>, rata-rata ${pc(h.avg)} dalam 10 hari bursa.</div></li>` : `<li><span>·</span><div><b>${nm}</b>: belum ada sinyal yang sudah dinilai.</div></li>`;
+  const render = (root) => {
+    const R = A.stats(), g = R.g, bt = g.bt, run = A.btState && A.btState.running, fw = R.hs;
+    const base = fw.base.n ? `Pembanding: dari semua catatan yang sudah dinilai, saham naik ${fw.base.up.toFixed(0)}% dari waktu, rata-rata ${pc(fw.base.avg)}.` : '';
+    const btHs = bt && bt.hs;
+    const ic = g.ic || {}, rows = KEYS.map((k) => { const x = ic[k], m = (g.lw || {})[k]; const stt = !x || x.n < 60 ? `sampel kurang (${x ? x.n : 0}/60)` : m ? (m > 1 ? 'dinaikkan' : 'diturunkan') : !x.sig ? 'tidak signifikan' : 'tidak konsisten'; return `<tr><td>${esc(NAME[k])}<br><small class="mu">${stt}</small></td><td class="num">${x && isNum(x.ic) ? (x.ic >= 0 ? '+' : '') + x.ic.toFixed(2) : '–'}</td><td class="num">${x ? x.n : 0}</td><td class="num ${m ? (m > 1 ? 'up' : 'down') : ''}">${m ? '×' + m.toFixed(2) : '×1,00'}</td></tr>`; }).join('');
+    const recent = g.log.slice().sort((a, b) => b.t - a.t).slice(0, 14);
+    root.innerHTML = `${hdr(`<button class="btn sm pri" data-act="lg.run"${run ? ' disabled' : ''}>${run ? `Menguji ${Math.round(A.btState.done / A.btState.total * 100)}%…` : 'Nilai & uji ulang'}</button>`)}
+      <p class="mu">Sistem ini mencatat setiap status analisis, lalu membandingkannya dengan harga yang <b>benar-benar terjadi</b>. Yang salah dibedah, dan bobot aspek digeser <b>hanya bila buktinya kuat</b>. Semua tersimpan di perangkat ini.</p>
+      <section class="card"><div class="ch"><h3>Akurasi analisis</h3><span class="chip">${R.nAll} dinilai · ${R.pending} menunggu</span></div>
+        <ul class="cl">${hitLine(fw.bull, 'LAYAK DICICIL / TEKNIKAL BAGUS')}${hitLine(fw.bear, 'HINDARI')}</ul><p class="mu">${base} “Menang” = menyentuh target atau naik ≥ 2% dalam 10 hari bursa tanpa kena stop; “kalah” = kena stop atau turun &gt; 3%. ${R.nAll < 20 ? '<b>Contoh masih sedikit — angka belum bisa dipercaya.</b>' : ''}</p></section>
+      <section class="card"><div class="ch"><h3>Uji ulang riwayat harga</h3>${bt ? `<span class="chip">${bt.n} titik · ${bt.codes} saham</span>` : ''}</div>
+        ${bt ? `<ul class="cl">${hitLine(btHs.bull, 'Sinyal beli teknikal (di zona + skor ≥ ' + A.thr() + ')')}${hitLine(btHs.bear, 'Sinyal hindari')}</ul><p class="mu">Mesin diputar ulang di tiap ±7 hari bursa pada riwayat harga ${E.fmtDate(bt.from)} – ${E.fmtDate(bt.to)} (${bt.ihs ? 'dengan' : 'tanpa'} data IHSG), memakai <b>hanya data yang saat itu sudah ada</b>. Pembanding: saham naik ${btHs.base.up.toFixed(0)}% dari waktu. Yang bisa diuji ulang hanya aspek berbasis harga (Technical, Risk, Likuiditas, Rezim Pasar, Kekuatan Relatif, proksi asing/broker); fundamental tidak bisa karena data lampau tidak tersedia.</p>` : `<p class="mu">${A.btState && A.btState.none ? 'Belum ada saham pantauan dengan riwayat harga asli ≥ 160 hari. Muat data live dulu.' : 'Belum dijalankan. Tekan “Nilai & uji ulang”.'}</p>`}</section>
+      <section class="card"><div class="ch"><h3>Apa yang sudah dipelajari</h3><label class="sw"><input type="checkbox" data-chg="lg.off" ${g.off ? '' : 'checked'}><span>Terapkan</span></label></div>
+        <p class="mu">Bobot digeser bila: ≥ 60 sampel, hubungan skor→hasil signifikan, <b>arah sama di paruh awal dan akhir data</b>, dan hanya antara ×0,5 sampai ×1,5. Selain itu bobot bawaan tetap. Ambang “layak dicicil” saat ini <b>skor ≥ ${A.thr()}</b>.</p>
+        <div class="tw"><table class="tb"><thead><tr><th>Aspek</th><th class="num">Korelasi</th><th class="num">Sampel</th><th class="num">Bobot</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${g.adj && g.adj.length ? `<p class="mu"><b>Perubahan terakhir:</b></p><ul class="cl">${g.adj.slice(-6).reverse().map((a) => `<li class="ok"><span>↻</span><div>${E.fmtDate(a.t)} · <b>${esc(NAME[a.k] || a.k)}</b>${a.from !== '' ? ` ×${a.from} → ×${a.to}` : ''}: ${esc(a.why)}</div></li>`).join('')}</ul>` : '<p class="mu">Belum ada perubahan bobot — belum ada bukti yang cukup kuat. Itu normal di awal.</p>'}
+        <div class="row wrap"><button class="btn sm" data-act="lg.reset">Kembalikan ke bobot bawaan</button></div></section>
+      ${R.losses.length ? `<section class="card"><div class="ch"><h3>Bedah kekalahan</h3><span class="chip">${R.losses.length}</span></div>${R.losses.slice(0, 5).map((e) => `<div class="tl"><b>${esc(e.code)}</b> · ${E.fmtDate(e.t)} · ${esc(e.vt)} (skor ${Math.round(e.tot)}) → <b class="down">${pc(e.o.r10)}</b> <button class="btn sm" data-act="rekom.open" data-c="${esc(e.code)}">Buka</button><ul class="cl">${e.pm.map((x) => `<li class="no"><span>–</span>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</section>` : ''}
+      ${Object.keys(R.wl).length ? `<section class="card"><div class="ch"><h3>Pelajaran: skor rata-rata saat menang vs kalah</h3></div><div class="tw"><table class="tb"><thead><tr><th>Aspek</th><th class="num">Menang</th><th class="num">Kalah</th></tr></thead><tbody>${Object.entries(R.wl).map(([k, x]) => `<tr><td>${esc(NAME[k])}</td><td class="num">${x.w.toFixed(0)}</td><td class="num ${x.l >= x.w ? 'down' : ''}">${x.l.toFixed(0)}</td></tr>`).join('')}</tbody></table></div><p class="mu">Aspek yang skornya tinggi di sinyal yang <b>kalah</b> (merah) menyesatkan; bobotnya akan turun bila polanya bertahan.</p></section>` : ''}
+      <section class="card"><div class="ch"><h3>Catatan terakhir</h3></div>${recent.length ? `<div class="tw"><table class="tb tap"><thead><tr><th>Saham</th><th>Tanggal</th><th>Status</th><th class="num">Skor</th><th class="num">10 hari</th></tr></thead><tbody>${recent.map((e) => `<tr data-act="rekom.open" data-c="${esc(e.code)}"><td>${esc(e.code)}</td><td>${E.fmtDate(e.t)}</td><td>${esc(e.vt)}</td><td class="num">${Math.round(e.tot)}</td><td class="num ${e.o ? tn(e.o.r10) : ''}">${e.o && isNum(e.o.r10) ? pc(e.o.r10) : 'menunggu'}${e.lab === 'win' ? ' ✓' : e.lab === 'loss' ? ' ✗' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="mu">Belum ada catatan. Buka menu Meja/Rekomendasi — status tiap saham pantauan dicatat otomatis sekali per hari bursa.</p>'}</section>
+      <section class="card"><h3>Batasan (jujur)</h3><ul class="cl"><li><span>!</span>Uji ulang memakai saham pantauan Anda — saham yang Anda pilih karena tampak bagus, jadi hasilnya cenderung terlalu optimis (bias seleksi).</li><li><span>!</span>Bobot dipelajari dari data yang sama yang dinilai (uji luar-sampel hanya sederhana: dua paruh waktu). Pasar berubah; pola lama bisa berhenti berlaku.</li><li><span>!</span>Fundamental, tata kelola, berita baru bisa dipelajari hanya dari catatan ke depan, butuh ≥ 60 sinyal dinilai (beberapa pekan).</li><li><span>!</span>Hasil dinilai dari harga penutupan Yahoo (tertunda, tidak resmi), tanpa biaya dan selip nyata.</li></ul></section>
+      <p class="disc">Alat bantu riset &amp; edukasi — <b>bukan rekomendasi investasi</b>. Performa lampau tidak menjamin hasil.</p>`;
+  };
+  U.MOD('belajar', { name: 'RAPOR', color: RC, render });
+  U.act('lg.run', () => { A.evaluate(); A.backtest(true); U.rerender(); const t = setInterval(() => { if (U.route().split('/')[0] !== 'belajar' || !(A.btState && A.btState.running)) { clearInterval(t); return; } U.rerender(); }, 1500); });
+  U.act('lg.reset', async () => { if (await U.confirm('Kembalikan bobot dan ambang ke bawaan? Catatan hasil tetap tersimpan.', 'Kembalikan')) { A.reset(); U.rerender(); } });
+  U.act('lg.off', (el) => { LG().off = !el.checked; apply(); U.save(); U.rerender(); });
+
+  /* ---------- otomatis: catat + nilai + uji ulang sekali per hari ---------- */
+  const auto = { at: 0 };
+  const daily = () => {
+    try {
+      if (document.hidden || !U.rekomEval || Date.now() - auto.at < 1800e3) return;
+      const rt = U.route().split('/')[0]; if (!['home', 'rekom', 'belajar', 'ringkas'].includes(rt)) return;
+      auto.at = Date.now(); A.record(S.watch.filter((c) => CODE_OK.test(c)).map((c) => U.rekomEval(c))); A.evaluate();
+      setTimeout(() => A.backtest(false), 4000);
+    } catch (e) { /* abaikan */ }
+  };
+  if (L) { const prev = L.instrTick; L.instrTick = () => { if (prev) prev(); daily(); }; }
+  setTimeout(daily, 8000);
 })(UI);
 
 /* ===== auth.js ===== */
