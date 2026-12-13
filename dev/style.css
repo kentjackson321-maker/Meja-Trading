@@ -484,3 +484,25 @@ details.acc>.accb{padding:0 14px 12px}
 #bnav{background:color-mix(in srgb,var(--surface) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
 #bnav button.on{color:var(--accent);background:var(--accent-soft)}
 @media(max-width:380px){.hh{font-size:23px}.hsi b{font-size:22px}.sc-plan b{font-size:11px}}
+
+/* ---- pencarian layar utama ---- */
+.sbar{position:relative;display:flex;align-items:center;margin:2px 0 10px;border:1px solid var(--line);border-radius:16px;background:var(--surface);transition:border-color .15s,box-shadow .15s}
+.sbar:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.sb-ic{padding:0 4px 0 14px;font-size:16px;opacity:.8}
+.sbar input{flex:1;min-width:0;border:0;background:none;color:var(--text);font:inherit;font-size:16px;padding:14px 10px;outline:none;-webkit-appearance:none;appearance:none}
+.sbar input::placeholder{color:var(--muted)}
+.sbar input::-webkit-search-cancel-button{display:none}
+.sb-x{border:0;background:none;color:var(--muted);font-size:16px;padding:10px 14px;cursor:pointer}
+.sres{margin:-2px 0 12px}
+.sr-box{border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
+.sr-g+.sr-g{border-top:1px solid var(--line)}
+.sr-h{font:600 11px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:12px 14px 4px}
+.sr-i{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;text-align:left;border:0;background:none;color:var(--text);font:inherit;padding:10px 14px;cursor:pointer;text-decoration:none;min-height:48px}
+.sr-i:active,.sr-i:hover{background:var(--surface2)}
+.sr-i i{font-style:normal;font-size:20px;width:26px;text-align:center;flex:none}
+.sr-i span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sr-i b{font-weight:600;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.sr-i small{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr-i em{font-style:normal;font-size:12px;color:var(--accent);flex:none;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:999px;padding:3px 9px}
+.sr-none,.sr-hint{color:var(--muted);font-size:13.5px;line-height:1.5;padding:2px 4px 4px}
+.sr-hint button{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:4px 10px;margin:3px 3px 0 0;font:inherit;font-size:13px;cursor:pointer}
