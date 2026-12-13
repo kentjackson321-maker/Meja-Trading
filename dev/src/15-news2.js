@@ -10,7 +10,7 @@
   const { E, S, esc } = U, st = L.st, { DAY, WIB } = I, CODE = /^[A-Z0-9]{2,6}$/;
 
   /* ---------- katalog sumber ---------- */
-  const ENG = [['bing', 'Bing Berita'], ['gdelt', 'GDELT'], ['yahoo', 'Yahoo Finance (berita)'], ['google', 'Google Berita']];
+  const ENG = [['bing', 'Bing Berita'], ['google', 'Google Berita']];  // GDELT (sering lambat) & Yahoo berita (0 judul) dilepas dari daftar
   // src 'dir' = alamat tercatat di direktori feed pihak ketiga (belum diuji langsung dari server); 'tebak' = tebakan alamat, BELUM terverifikasi.
   const PRESETS = [
     { id: 'cnbc-market', name: 'CNBC Indonesia — Market', url: 'https://www.cnbcindonesia.com/market/rss/', def: 1, src: 'dir' },
@@ -20,12 +20,12 @@
     { id: 'cnbc-int', name: 'CNBC Internasional — Top News (Inggris)', url: 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114', def: 1, src: 'dir', glob: 1 },
     { id: 'bbc-biz', name: 'BBC — Business (Inggris)', url: 'https://feeds.bbci.co.uk/news/business/rss.xml', def: 1, src: 'dir', glob: 1 },
     { id: 'marketwatch', name: 'MarketWatch — Top Stories (Inggris)', url: 'https://feeds.marketwatch.com/marketwatch/topstories', def: 1, src: 'dir', glob: 1 },
-    { id: 'yahoo-fin', name: 'Yahoo Finance — Berita (Inggris)', url: 'https://finance.yahoo.com/news/rssindex', def: 0, src: 'tebak', glob: 1 },
+    { id: 'nyt-biz', name: 'New York Times — Business (Inggris)', url: 'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml', def: 0, src: 'dir', glob: 1 },
     { id: 'guardian-biz', name: 'The Guardian — Business (Inggris)', url: 'https://www.theguardian.com/business/rss', def: 0, src: 'dir', glob: 1 },
     { id: 'ecb', name: 'ECB — Siaran pers (resmi, Inggris)', url: 'https://www.ecb.europa.eu/rss/press.html', def: 0, src: 'tebak', glob: 1 },
     { id: 'detik-fin', name: 'detikFinance', url: 'https://finance.detik.com/rss', def: 0, src: 'tebak' },
     { id: 'kontan', name: 'Kontan — Investasi', url: 'https://investasi.kontan.co.id/rss', def: 0, src: 'tebak' },
-    { id: 'bisnis-market', name: 'Bisnis.com — Market', url: 'https://market.bisnis.com/rss', def: 0, src: 'tebak' },
+    { id: 'kompas-money', name: 'Kompas — Money', url: 'https://money.kompas.com/rss', def: 0, src: 'tebak' },
     { id: 'cnni-eko', name: 'CNN Indonesia — Ekonomi', url: 'https://www.cnnindonesia.com/ekonomi/rss', def: 0, src: 'tebak' },
     { id: 'tempo-bisnis', name: 'Tempo — Bisnis', url: 'https://rss.tempo.co/bisnis', def: 0, src: 'tebak' }
   ];
@@ -324,17 +324,6 @@
 
   /* ---------- Tes koneksi: baris per mesin & per feed ---------- */
   L.diagNews = async (h, add) => {
-    if ((st.ver || 0) >= 2) { // uji eksperimen: ringkasan saham BEI (kolom beli/jual asing). Hanya diagnostik, data tidak dipakai.
-      const t0 = Date.now(); let d = new Date(U.wib()); d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - 1)); while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d = new Date(d.getTime() - 86400000);
-      const ds = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
-      try {
-        const r = await I.rawCall('raw?url=' + encodeURIComponent(`https://www.idx.co.id/primary/TradingSummary/GetStockSummary?length=9999&start=0&date=${ds}`), 20000), ms = Date.now() - t0;
-        if (!r.ok) add('BEI — foreign flow (eksperimen)', false, `ditolak/gagal: ${I.errText(r.j && r.j.err)} [HTTP ${r.status}] (${ms} ms)`);
-        else { let txt = ''; try { txt = new TextDecoder().decode(r.buf); } catch (e) { /* abaikan */ } let j = null; try { j = JSON.parse(txt); } catch (e) { /* bukan JSON */ }
-          const rows = j && Array.isArray(j.data) ? j.data : null;
-          add('BEI — foreign flow (eksperimen)', !!(rows && rows.length), rows && rows.length ? `${ms} ms · ${rows.length} saham · kolom asing: ${rows[0] && (('ForeignBuy' in rows[0]) || ('ForeignSell' in rows[0])) ? 'ada' : 'tidak ada'}` : `bukan data JSON (kemungkinan halaman anti-bot): ${txt.slice(0, 60).replace(/\s+/g, ' ')}`); }
-      } catch (e) { add('BEI — foreign flow (eksperimen)', false, 'tidak terjangkau (' + (Date.now() - t0) + ' ms)'); }
-    }
     const bn = h.news;
     if (bn && typeof bn === 'object') {
       for (const [id, name] of ENG) { const c = bn[id] || {}; add(name, !!c.ok, c.ok ? `${c.ms} ms · ${c.n} judul` : `${srcErr(id, c.err)}${c.status ? ' [HTTP ' + c.status + ']' : ''} (${c.ms || 0} ms)`); }
