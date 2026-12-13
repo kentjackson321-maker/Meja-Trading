@@ -16,7 +16,13 @@
     { id: 'cnbc-market', name: 'CNBC Indonesia — Market', url: 'https://www.cnbcindonesia.com/market/rss/', def: 1, src: 'dir' },
     { id: 'cnbc', name: 'CNBC Indonesia — Umum', url: 'https://www.cnbcindonesia.com/rss', def: 1, src: 'dir' },
     { id: 'antara-eko', name: 'ANTARA — Ekonomi', url: 'https://www.antaranews.com/rss/ekonomi', def: 1, src: 'dir' },
-    { id: 'marketwatch', name: 'MarketWatch — Top Stories (Inggris)', url: 'https://feeds.marketwatch.com/marketwatch/topstories', def: 0, src: 'dir' },
+    { id: 'fed-moneter', name: 'The Fed — Kebijakan moneter (resmi, Inggris)', url: 'https://www.federalreserve.gov/feeds/press_monetary.xml', def: 1, src: 'dir', glob: 1 },
+    { id: 'cnbc-int', name: 'CNBC Internasional — Top News (Inggris)', url: 'https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114', def: 1, src: 'dir', glob: 1 },
+    { id: 'bbc-biz', name: 'BBC — Business (Inggris)', url: 'https://feeds.bbci.co.uk/news/business/rss.xml', def: 1, src: 'dir', glob: 1 },
+    { id: 'marketwatch', name: 'MarketWatch — Top Stories (Inggris)', url: 'https://feeds.marketwatch.com/marketwatch/topstories', def: 1, src: 'dir', glob: 1 },
+    { id: 'yahoo-fin', name: 'Yahoo Finance — Berita (Inggris)', url: 'https://finance.yahoo.com/news/rssindex', def: 0, src: 'tebak', glob: 1 },
+    { id: 'guardian-biz', name: 'The Guardian — Business (Inggris)', url: 'https://www.theguardian.com/business/rss', def: 0, src: 'dir', glob: 1 },
+    { id: 'ecb', name: 'ECB — Siaran pers (resmi, Inggris)', url: 'https://www.ecb.europa.eu/rss/press.html', def: 0, src: 'tebak', glob: 1 },
     { id: 'detik-fin', name: 'detikFinance', url: 'https://finance.detik.com/rss', def: 0, src: 'tebak' },
     { id: 'kontan', name: 'Kontan — Investasi', url: 'https://investasi.kontan.co.id/rss', def: 0, src: 'tebak' },
     { id: 'bisnis-market', name: 'Bisnis.com — Market', url: 'https://market.bisnis.com/rss', def: 0, src: 'tebak' },
@@ -27,6 +33,8 @@
     { id: 'ihsg', q: 'IHSG OR "Bursa Efek Indonesia" saham when:2d' },
     { id: 'makro', q: '("Bank Indonesia" OR rupiah OR inflasi OR "suku bunga") ekonomi when:3d' },
     { id: 'emiten', q: 'emiten (laba OR dividen OR akuisisi OR "right issue") when:3d' },
+    { id: 'fed', q: '("Federal Reserve" OR Fed OR FOMC) (rates OR inflation OR "rate hike" OR "rate cut") when:3d' },
+    { id: 'global', q: '("Wall Street" OR "Treasury yields" OR "oil prices" OR tariffs OR "China economy") markets when:2d' },
     { id: 'komoditas', q: '("batu bara" OR nikel OR CPO OR emas OR minyak) harga when:3d' }
   ];
   const BLOCKED = /captcha|unusual traffic|access denied|attention required|just a moment|enable javascript|are you a robot|cf-chl|checking your browser/i;
@@ -244,7 +252,7 @@
   L.linkMsg = linkMsg;
 
   /* ---------- tampilan ---------- */
-  const GN = new Map(E.NEWS_GROUPS), GRP_ORDER = ['emiten', 'aksi', 'kinerja', 'risiko', 'analis', 'makro', 'pasar', 'komoditas', 'regulasi'];
+  const GN = new Map(E.NEWS_GROUPS), GRP_ORDER = ['emiten', 'aksi', 'kinerja', 'risiko', 'analis', 'makro', 'global', 'pasar', 'komoditas', 'regulasi'];
   const chipRow = (counts, cur, act, total) => { const gs = GRP_ORDER.filter((g) => counts[g]); if (!gs.length) return ''; return `<div class="fchips"><button class="${!cur ? 'on' : ''}" data-act="${act}" data-g="">Semua ${total}</button>${gs.map((g) => `<button class="${cur === g ? 'on' : ''}" data-act="${act}" data-g="${g}">${esc(GN.get(g) || g)} ${counts[g]}</button>`).join('')}</div>`; };
   const engSummary = () => (legacy() ? [['auto', 'Berita lewat perantara lama']] : ENG.filter(([id]) => engOn(id))).map(([id, name]) => { const h = H[id]; return `<span class="chip ${!h ? '' : h.ok ? 'ok' : 'bad'}" title="${esc(h ? (h.ok ? h.n + ' judul · ' + I.age(h.okAt) + ' lalu' : srcErr(id, h.err)) : 'belum dicoba')}">${esc(name.replace(/ \(.*\)/, ''))}</span>`; }).join('');
   L.chipRow = chipRow;

@@ -184,7 +184,7 @@ async function yahooSrc(y, n) { // pencarian Yahoo Finance (JSON): {news:[{title
 }
 const gdeltT = (s) => { const m = /^(\d{4})(\d{2})(\d{2})T?(\d{2})(\d{2})(\d{2})Z?$/.exec(String(s || '')); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : 0; };
 async function gdeltSrc(q, n) { // GDELT DOC 2.0 (JSON, tanpa kunci): {articles:[{url,title,seendate,domain,language,sourcecountry}]}
-  const url = 'https://api.gdeltproject.org/api/v2/doc/doc?query=' + encodeURIComponent(plainQ(q) + ' sourcelang:indonesian') + '&mode=artlist&format=json&sort=datedesc&maxrecords=' + Math.min(60, n * 3) + '&timespan=' + Math.min(30, whenDays(q)) + 'd';
+  const url = 'https://api.gdeltproject.org/api/v2/doc/doc?query=' + encodeURIComponent(plainQ(q) + (/\b(Fed|FOMC|Federal Reserve|Treasury|Wall Street|OPEC)\b/.test(q) ? ' sourcelang:english' : ' sourcelang:indonesian')) + '&mode=artlist&format=json&sort=datedesc&maxrecords=' + Math.min(60, n * 3) + '&timespan=' + Math.min(30, whenDays(q)) + 'd';
   let r;
   try { r = await fetchT(url, { headers: { 'user-agent': UA, accept: 'application/json,text/plain,*/*' } }, NEWS_TIMEOUT); }
   catch (e) { return { err: e && e.name === 'AbortError' ? 'timeout' : 'network' }; }
