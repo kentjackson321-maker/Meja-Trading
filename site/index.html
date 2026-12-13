@@ -3894,7 +3894,7 @@ const UI = (function () {
     if (!ok && U.live && U.live.evict && U.live.evict(name)) ok = LS.set('mt.' + name, body); // penyimpanan penuh: buang salinan seri otomatis (bisa diambil ulang)
     if (!ok && !warnedFull && !(obj && obj.src === 'live')) { warnedFull = true; U.toast('Penyimpanan perangkat penuh — ekspor cadangan (Pengaturan) lalu hapus data lama.', 'warn', 7000); }
     if (body.length > 235000) { // batas dokumen akun 256 KiB; j berisi JSON ber-escape, jadi ukuran diukur setelah dibungkus
-      if (!warnedBig) { warnedBig = true; U.toast('Data terlalu besar untuk disimpan ke akun; hanya disimpan di perangkat ini.', 'warn'); } return; }
+      if (DB && !warnedBig) { warnedBig = true; U.toast('Data terlalu besar untuk disimpan ke akun; hanya disimpan di perangkat ini.', 'warn'); } return; }
     pushDb(name, rec);
   };
   const stateObj = () => { const o = Object.assign({}, S); return o; };

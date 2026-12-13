@@ -1,6 +1,6 @@
 /* Meja Trading — service worker: aplikasi tetap terbuka saat offline.
  * Jaringan dulu (maks. 4 dtk) lalu cache, supaya rilis baru langsung terpakai. /api/* dan ping.txt TIDAK pernah di-cache. */
-const V = 'meja-trading-v4';
+const V = 'meja-trading-v5';
 const SHELL = ['./', 'index.html', 'tentang.html', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(V).then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => null)))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
