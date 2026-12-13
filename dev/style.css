@@ -472,7 +472,7 @@ details.acc{border:1px solid var(--line);border-radius:14px;margin-top:10px;back
 details.acc>summary{list-style:none;cursor:pointer;padding:12px 14px;font-weight:700;font-size:13.5px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 details.acc>summary::-webkit-details-marker{display:none}details.acc>summary::after{content:"›";font:700 20px/1 var(--f-mono);color:var(--muted);transition:transform .15s}details.acc[open]>summary::after{transform:rotate(90deg)}
 details.acc>.accb{padding:0 14px 12px}
-.kata{border-bottom:1px dotted var(--accent);cursor:help;color:inherit;background:none;padding:0;font:inherit}.kata:hover{color:var(--accent)}
+.kata{display:inline!important;position:static!important;width:auto!important;height:auto!important;min-width:0!important;flex:none!important;border-radius:0!important;line-height:inherit;white-space:normal;border-bottom:1px dotted var(--accent);cursor:help;color:inherit;background:none;padding:0;font:inherit}.kata:hover{color:var(--accent)}
 .glsheet h4{margin:0 0 4px;font:800 20px var(--f-head);letter-spacing:.03em}.glsheet .ex{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--surface2);font-size:13px;color:var(--muted)}.glsheet .ex b{color:var(--text)}
 .rhero{display:flex;gap:14px;align-items:center;padding:16px;border-radius:22px;border:1px solid var(--line);margin-bottom:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--tc,var(--muted)) 11%,var(--surface)),var(--surface) 65%)}
 .rhero.up{--tc:var(--up)}.rhero.down{--tc:var(--down)}.rhero.warn{--tc:var(--warn)}

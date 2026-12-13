@@ -10,6 +10,7 @@ await page.waitForFunction(() => UI.S.watch.every((c) => UI.srcOf(c) === 'live')
 await page.waitForTimeout(1500);
 const shot = async (name, hash, full = true) => { await page.evaluate((h) => { const t = document.getElementById('toasts'); if (t) t.innerHTML = ''; location.hash = h; }, hash); await page.waitForTimeout(900); await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: OUT + pre + '-' + name + '.png', fullPage: full }); };
 if (scheme === 'light') await page.evaluate(() => { UI.S.set.theme = 'light'; document.documentElement.dataset.theme = 'light'; });
+await page.evaluate(()=>{location.hash='#rekom/ASII'}); await page.waitForTimeout(1200); await page.evaluate(()=>document.querySelectorAll('details').forEach(d=>d.open=true)); await page.waitForTimeout(800); await page.evaluate(()=>UI.rerender&&0); await page.screenshot({path:OUT+pre+'-open.png',fullPage:true});
 await shot('home', '#home'); await shot('detail', '#rekom/ASII'); await shot('detail2', '#rekom/BBCA'); await shot('belajar', '#belajar');
 console.log('galat:', JSON.stringify(errs.slice(0, 5)));
 await br.close();

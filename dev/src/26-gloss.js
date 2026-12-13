@@ -40,7 +40,7 @@
         const w = document.createTreeWalker(z, NodeFilter.SHOW_TEXT), nodes = []; for (let n = w.nextNode(); n; n = w.nextNode()) nodes.push(n);
         for (const n of nodes) {
           if (!n.nodeValue || n.nodeValue.trim().length < 3) continue;
-          const par = n.parentElement; if (!par || par.closest('.kata,summary,h3,h4,input,textarea,a,.chip,.ring,.num,i,canvas')) continue; const bt = par.closest('button'); if (bt && z.contains(bt)) continue;
+          const par = n.parentElement; if (!par || par.closest('.kata,summary,h3,h4,input,textarea,a,.chip,.ring,.num,i,canvas')) continue; const cd = getComputedStyle(par).display; if (/flex|grid/.test(cd)) continue; const bt = par.closest('button'); if (bt && z.contains(bt)) continue;
           let txt = n.nodeValue, hit = null;
           for (const k in G) { if (seen.has(k)) continue; const m = G[k][3].exec(txt); if (m && (!hit || m.index < hit.m.index)) hit = { k, m }; }
           if (!hit) continue; seen.add(hit.k);
