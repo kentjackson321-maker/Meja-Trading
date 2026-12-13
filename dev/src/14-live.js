@@ -296,9 +296,9 @@
   U.act('live.now', () => L.now());
   U.act('live.diag', () => L.diag());
   U.act('live.toggle', () => { S.pref.live = !L.on(); U.save(); if (L.on()) { st.next = 0; st.fails = 0; } st.dirty = true; U.toast(L.on() ? 'Data otomatis dinyalakan' : 'Data otomatis dimatikan', 'info'); U.rerender(); });
-  U.act('live.mnews', async () => { const n = await L.marketNews(); U.toast(n >= 0 ? 'Berita pasar diperbarui' : 'Gagal mengambil berita: ' + (st.nmsg || 'tidak diketahui'), n >= 0 ? 'ok' : 'warn', 4000); U.rerender(); });
+  U.act('live.mnews', async () => { if (st.nfly['*']) { U.toast('Berita sedang dimuat, tunggu sebentar…', 'info', 2500); return; } if (!L.on()) { U.toast('Data otomatis sedang mati — nyalakan dulu di kartu Data otomatis.', 'warn', 4000); return; } U.toast('Memuat berita…', 'info', 2000); const n = await L.marketNews(); U.toast(n >= 0 ? 'Berita pasar diperbarui' : 'Gagal mengambil berita: ' + (st.nmsg || 'tidak diketahui'), n >= 0 ? 'ok' : 'warn', 4000); U.rerender(); });
   U.act('live.intra', async () => { await L.intraday(S.active); });
-  U.act('news.auto', async () => { const c = S.active, n = await L.newsFor(c); U.toast(n > 0 ? `${n} berita baru ditambahkan` : n === 0 ? 'Tidak ada berita baru' : 'Gagal mengambil berita: ' + (st.nmsg || 'tidak diketahui'), n >= 0 ? 'ok' : 'warn', 4500); U.rerender(); });
+  U.act('news.auto', async () => { if (st.nfly[S.active]) { U.toast('Berita sedang dimuat, tunggu sebentar…', 'info', 2500); return; } const c = S.active, n = await L.newsFor(c); U.toast(n > 0 ? `${n} berita baru ditambahkan` : n === 0 ? 'Tidak ada berita baru' : 'Gagal mengambil berita: ' + (st.nmsg || 'tidak diketahui'), n >= 0 ? 'ok' : 'warn', 4500); U.rerender(); });
   L.i = { api, rawCall, probe, errText, errOf, fail, age, safeUrl, ERR, DAY, WIB };
   U.act('news.clearauto', () => { const c = S.active, a = S.news[c] || []; S.news[c] = a.filter((x) => !x.auto); delete st.newsAt[c]; U.save(); U.toast('Berita otomatis dihapus (berita manual tetap)', 'info'); U.rerender(); });
 })(UI);

@@ -169,7 +169,7 @@ const UI = (function () {
 
   /* ================= DIALOG, TOAST, SALIN, UNDUH ================= */
   U.toast = (msg, tone = 'info', ms = 3500) => {
-    const box = $('#toasts'); if (!box) return; const el = document.createElement('div'); el.className = 'toast ' + tone; el.textContent = msg; box.appendChild(el);
+    const box = $('#toasts'); if (!box) return; for (const o of box.children) if (o.textContent === msg) return; if (box.children.length >= 3) box.firstChild.remove(); const el = document.createElement('div'); el.className = 'toast ' + tone; el.textContent = msg; box.appendChild(el);
     requestAnimationFrame(() => el.classList.add('in')); setTimeout(() => { el.classList.remove('in'); setTimeout(() => el.remove(), 300); }, ms);
   };
   U.modal = ({ title, body, actions = [], wide = false, onClose }) => {
