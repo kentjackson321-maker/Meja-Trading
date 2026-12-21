@@ -7064,6 +7064,7 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
         ${b.targets[1] ? `<p class="mu">Target 2: <b class="up num">${px(b.targets[1].px)}</b> (+${F.n1(b.targets[1].pct)}%)</p>` : ''}
         <p class="mu">Setup: ${esc(b.name)}. Untung:rugi ± ${F.n1(b.rr)} : 1. Cicil beli 2–3 tahap di zona, jual sebagian di target 1. Bila harga menyentuh stop, keluar — jangan menunggu.</p>
         <div class="row"><input class="in sm" data-bind="rkCap" value="${esc(U.ui.rkCap == null ? S.set.capital : U.ui.rkCap)}" inputmode="numeric" aria-label="Modal"><span class="mu">modal (Rp) · risiko ${S.set.riskPct}% per saham</span></div>${lotLine(b)}</section>` : r.plan && r.plan.need ? `<section class="card"><p class="mu">${esc(r.plan.need)}</p></section>` : ''}
+      ${skenario(r)}${lengkap(r)}
       ${r.sc ? `<section class="card gz"><div class="ch"><h3>Kenapa begini?</h3><span class="chip">skor ${F.n0(r.sc.total)}/100</span></div>
         <div class="why2"><div class="pro"><h4>Yang mendukung</h4>${r.why.length ? `<ul>${r.why.slice(0, 4).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="mu">Belum ada.</p>'}</div><div class="con"><h4>Yang melemahkan</h4>${r.risks.length ? `<ul>${r.risks.slice(0, 4).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="mu">Tidak ada yang menonjol.</p>'}</div></div>
         ${r.rule ? `<details class="acc"><summary>Kenapa statusnya “${esc(r.v.t)}”? <span class="chip">${r.rule.c.filter((x) => x[0]).length}/${r.rule.c.length} syarat</span></summary><div class="accb"><ul class="cl">${r.rule.c.map(([ok, t]) => `<li class="${ok ? 'ok' : 'no'}"><span>${ok ? '✓' : '✗'}</span><div>${esc(t)}</div></li>`).join('')}</ul><p><b>Kesimpulan:</b> ${esc(r.rule.nx)}</p></div></details>` : ''}
@@ -7078,6 +7079,45 @@ FORMAT (Bahasa Indonesia, maksimal ±800 kata): 1. Kesimpulan satu paragraf + ka
       <section class="card"><div class="ch"><h3>Lanjut analisis</h3></div><div class="row wrap">${lk('', 'Analisis lengkap', 'analyst')}${lk('', 'Rencana beli', 'entry')}${lk('', 'Kapan jual', 'exit')}${lk('', 'Berita', 'news')}${lk('', 'Broker & asing', 'broker')}<button class="btn sm" data-act="jr.add" data-c="${code}">Catat beli</button><button class="btn sm" data-act="rekom.go" data-c="${code}" data-to="banding">Bandingkan</button><button class="btn sm" data-act="rekom.prompt" data-c="${code}">Salin prompt untuk Claude</button><button class="btn sm dng" data-act="rekom.del" data-c="${code}">Hapus dari daftar</button></div></section>
       <p class="disc">Edukasi, <b>bukan rekomendasi investasi</b>. Verdict otomatis bisa salah; periksa sendiri sebelum membeli.</p>`;
     if (r.bars) { const host = $('#rk-ch', root); if (host) U.priceChart(host, code, { bars: r.bars, k: 'd', height: 260, n: 90, ma: true, bb: false, sub: 'rsi', lines: b && b.valid ? [{ price: b.stop, color: '#D6245E' }, { price: b.zone[1], color: '#2F6FEB' }, { price: b.targets[0].px, color: '#17803D' }] : undefined }); }
+  };
+
+  /* ---------- Kelengkapan analisis + skenario (metode skill analisis-saham, dihitung dari data yang ada) ---------- */
+  const GRP = [['Gambaran emiten', ['BQ', 'IND', 'GOV']], ['Fundamental', ['FUND', 'EQ', 'FH', 'VAL']], ['Teknikal & pasar', ['TECH', 'LIQ', 'RS', 'MKT']], ['Sentimen & berita', ['NEWS', 'FF', 'BR', 'EVT']], ['Profil risiko', ['RISK']]];
+  const lengkap = (r) => {
+    if (!r.sc) return '';
+    const auto = (r.ctx && r.ctx.autoAsp) || {}, calc = (r.ctx && r.ctx.calcAsp) || {}, rows = {}; r.sc.rows.forEach((x) => { rows[x.k] = x; });
+    const st = (k) => { const x = rows[k]; if (!x || x.s == null) return ['no', '✗', 'kosong']; if (auto[k]) return ['est', '≈', 'perkiraan']; if (calc[k]) return ['ok', '✓', 'dihitung otomatis']; return ['ok', '✓', 'data asli']; };
+    let full = 0, tot = 0;
+    const gs = GRP.map(([nm, ks]) => { const it = ks.map((k) => [k, (rows[k] || {}).name || k, st(k)]); const ok = it.filter((x) => x[2][0] === 'ok').length, es = it.filter((x) => x[2][0] === 'est').length; full += ok; tot += it.length; const tone = ok === it.length ? 'ok' : ok + es === 0 ? 'no' : 'est'; return { nm, it, ok, es, tone }; });
+    const rr = r.best && r.best.valid && isNum(r.best.rr) ? r.best.rr : NaN, rp = S.set.riskPct;
+    const rules = [[rp <= 2, `Risiko per transaksi ${rp}% dari modal (aturan umum 1–2%)`], [isNum(rr) ? rr >= 2 : false, isNum(rr) ? `Untung:rugi ${F.n1(rr)} : 1 (aturan umum minimal 2 : 1)` : 'Untung:rugi belum bisa dihitung (setup belum terbentuk)']];
+    return `<section class="card gz"><div class="ch"><h3>Kelengkapan analisis</h3><span class="chip">${full}/${tot} data asli</span></div>
+      <p class="mu">Analisis yang baik menjawab 5 hal. Ini yang sudah dan belum terjawab untuk ${esc(r.code)}:</p>
+      <ul class="cl">${gs.map((g) => `<li class="${g.tone === 'ok' ? 'ok' : g.tone === 'no' ? 'no' : 'ok'}"><span>${g.tone === 'ok' ? '✓' : g.tone === 'no' ? '✗' : '≈'}</span><div><b>${esc(g.nm)}</b> — ${g.ok} data asli${g.es ? `, ${g.es} perkiraan` : ''}${g.ok + g.es < g.it.length ? `, ${g.it.length - g.ok - g.es} kosong` : ''}</div></li>`).join('')}</ul>
+      <details class="acc"><summary>Rincian per aspek</summary><div class="accb"><ul class="cl">${gs.map((g) => g.it.map(([, nm, x]) => `<li class="${x[0] === 'no' ? 'no' : 'ok'}"><span>${x[1]}</span><div>${esc(nm)}: ${x[2]}</div></li>`).join('')).join('')}</ul></div></details>
+      <ul class="cl">${rules.map(([ok, t]) => `<li class="${ok ? 'ok' : 'no'}"><span>${ok ? '✓' : '✗'}</span><div>${esc(t)}</div></li>`).join('')}</ul>
+      ${r.miss.length ? `<p class="mu">Yang masih kosong: ${r.miss.map((m) => esc(m)).join(', ')}. Isi di <button class="lnk" data-act="rekom.go" data-c="${esc(r.code)}" data-to="analyst">Analisis lengkap</button>.</p>` : ''}</section>`;
+  };
+  const skenario = (r) => {
+    const bars = r.bars; if (!bars || bars.length < 25 || !isNum(r.price)) return '';
+    const n = bars.length, last = bars[n - 1], avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    const cl = bars.map((x) => x.c), ma = (k) => (n >= k ? avg(cl.slice(n - k)) : NaN), ma20 = ma(20), ma50 = ma(50);
+    const prev = bars.slice(n - 21, n - 1), hi = Math.max(...prev.map((x) => x.h)), lo = Math.min(...prev.map((x) => x.l)), b = r.best && r.best.valid ? r.best : null;
+    const tick = E.tick(r.price), step = (p, d) => E.roundTick ? E.roundTick(p, d) : Math.round(p / tick) * tick;
+    const bull = [`Harga <b>menutup di atas ${px(hi)}</b> (puncak 20 hari terakhir) dengan volume di atas rata-rata → tanda tren naik berlanjut.`];
+    if (b) bull.push(`Atau harga masuk <b>zona beli ${px(b.zone[0])}–${px(b.zone[1])}</b> lalu memantul. Target 1 ${px(b.targets[0].px)} (+${F.n1(b.targets[0].pct)}%)${b.targets[1] ? `, target 2 ${px(b.targets[1].px)} (+${F.n1(b.targets[1].pct)}%)` : ''}.`);
+    else if (isNum(ma20)) bull.push(`Atau harga bertahan di atas rata-rata 20 hari (${px(ma20)}) dan naik lagi dari sana.`);
+    const lvl = b ? b.stop : step(lo, 'down'), bear = [`Harga <b>menutup di bawah ${px(lvl)}</b>${b ? ' (batas stop loss)' : ' (dasar 20 hari terakhir)'} → rencana gagal; keluar, jangan menunggu.`];
+    if (isNum(ma50)) bear.push(r.price < ma50 ? `Harga sudah di bawah rata-rata 50 hari (${px(ma50)}) → tren menengah masih lemah; sabar menunggu.` : `Menembus rata-rata 50 hari (${px(ma50)}) ke bawah akan melemahkan tren menengah.`);
+    const fee = `${F.n2(S.set.feeBuy)}% beli · ${F.n2(S.set.feeSell)}% jual`;
+    return `<section class="card gz"><div class="ch"><h3>Dua skenario</h3><span class="chip">pemicu, bukan tebakan</span></div>
+      <div class="why2"><div class="pro"><h4>Naik (bullish) kalau…</h4><ul>${bull.map((x) => `<li>${x}</li>`).join('')}</ul></div><div class="con"><h4>Turun (bearish) kalau…</h4><ul>${bear.map((x) => `<li>${x}</li>`).join('')}</ul></div></div>
+      <details class="acc"><summary>Catatan khusus BEI</summary><div class="accb"><ul class="cl">
+        <li class="ok"><span>•</span><div>Harga bergerak per <b>fraksi ${px(tick)}</b> di kisaran harga sekarang; zona dan stop di atas sudah dibulatkan ke fraksi ini.</div></li>
+        <li class="ok"><span>•</span><div>1 lot = 100 lembar. Beli minimal 1 lot ≈ ${U.fmt.rp(r.price * 100)}.</div></li>
+        <li class="ok"><span>•</span><div>Biaya transaksi di pengaturanmu: ${fee}. Hitung ini sebelum menilai untung.</div></li>
+        <li class="ok"><span>•</span><div>Ada batas naik-turun harian (<b>ARA/ARB</b>) yang besarnya bergantung harga dan aturan BEI terbaru; cek di sekuritasmu. Saham yang menyentuh ARB sulit dijual, jadi stop loss tidak selalu bisa dieksekusi di harga yang kamu mau.</div></li>
+      </ul></div></details></section>`;
   };
   const lotLine = (b) => {
     const cap = U.num(U.ui.rkCap == null ? S.set.capital : U.ui.rkCap), sz = E.sizePosition({ capital: cap, riskPct: S.set.riskPct, entry: b.entry, stop: b.stop, feeBuy: S.set.feeBuy, feeSell: S.set.feeSell });
